@@ -8,6 +8,10 @@ import tn.esprit.autoloc.incidents.entity.IncidentStatus;
 import tn.esprit.autoloc.incidents.entity.IncidentType;
 import tn.esprit.autoloc.incidents.service.IncidentService;
 import java.util.List;
+import tn.esprit.autoloc.incidents.dto.ReportIncidentRequest;
+import tn.esprit.autoloc.incidents.dto.IncidentCredibilityResponse;
+import tn.esprit.autoloc.incidents.dto.IncidentImpactResponse;
+import tn.esprit.autoloc.incidents.dto.IncidentPriorityResponse;
 
 @RestController
 @RequestMapping("/incidents")
@@ -45,5 +49,26 @@ public class IncidentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String id) {
         service.delete(id);
+    }
+
+    @PostMapping("/report")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Incident report(@Valid @RequestBody ReportIncidentRequest request) {
+        return service.report(request);
+    }
+
+    @GetMapping("/{id}/credibility")
+    public IncidentCredibilityResponse assessCredibility(@PathVariable String id) {
+        return service.assessCredibility(id);
+    }
+
+    @GetMapping("/{id}/impact")
+    public IncidentImpactResponse analyzeImpact(@PathVariable String id) {
+        return service.analyzeImpact(id);
+    }
+
+    @GetMapping("/{id}/priority")
+    public IncidentPriorityResponse analyzePriority(@PathVariable String id) {
+        return service.analyzePriority(id);
     }
 }
