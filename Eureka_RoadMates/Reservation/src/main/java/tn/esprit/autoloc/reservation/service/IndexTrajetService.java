@@ -31,6 +31,7 @@ public class IndexTrajetService {
     public IndexTrajet update(Long id, IndexTrajet data) {
         IndexTrajet t = findById(id);
         t.setDriverId(data.getDriverId());
+        t.setDriverUuid(data.getDriverUuid());
         t.setDeparture(data.getDeparture());
         t.setArrival(data.getArrival());
         t.setDepartAt(data.getDepartAt());

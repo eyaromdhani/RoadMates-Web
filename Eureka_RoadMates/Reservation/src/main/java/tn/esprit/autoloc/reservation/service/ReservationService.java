@@ -179,6 +179,7 @@ public class ReservationService {
     private IndexTrajet syncIndex(RideDto ride) {
         IndexTrajet index = trajetRepository.findByTrajetId(ride.id()).orElseGet(IndexTrajet::new);
         index.setTrajetId(ride.id());
+        index.setDriverUuid(ride.driverId());
         index.setDeparture(ride.fromCity());
         index.setArrival(ride.toCity());
         index.setDepartAt(ride.departureDatetime());
@@ -627,6 +628,7 @@ public class ReservationService {
         LocalDateTime oldDeparture = index.getDepartAt();
 
         // synchronisation de la copie locale (CQRS)
+        index.setDriverUuid(e.driverId());
         index.setDeparture(e.fromCity());
         index.setArrival(e.toCity());
         index.setDepartAt(e.departureDatetime());
