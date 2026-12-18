@@ -10,7 +10,9 @@ public record BookingEvent(
         UUID eventId,
         String type,
         Long reservationId,
+        Long bookingId,       // = reservationId (nom attendu par Trajets et Fidélité)
         Long rideId,          // id du trajet dans le ms Trajets
+        UUID driverId,        // conducteur du trajet (Notification, Fidélité)
         Long passengerId,
         int seats,
         String status,
@@ -20,8 +22,9 @@ public record BookingEvent(
 ) {
     public static BookingEvent of(String type, Reservation r, String reason) {
         return new BookingEvent(
-                UUID.randomUUID(), type, r.getId(),
+                UUID.randomUUID(), type, r.getId(), r.getId(),
                 r.getRide() != null ? r.getRide().getTrajetId() : null,
+                r.getRide() != null ? r.getRide().getDriverUuid() : null,
                 r.getPassengerId(), r.getSeats(),
                 r.getStatus().name(), reason, r.getExpiresAt(), LocalDateTime.now());
     }
