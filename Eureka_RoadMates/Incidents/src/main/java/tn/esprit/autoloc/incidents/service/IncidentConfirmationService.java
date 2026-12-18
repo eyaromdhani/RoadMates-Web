@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.autoloc.incidents.entity.Incident;
 import tn.esprit.autoloc.incidents.entity.IncidentConfirmation;
+import tn.esprit.autoloc.incidents.event.IncidentRabbitPublisher;
 import tn.esprit.autoloc.incidents.repository.IncidentConfirmationRepository;
 import tn.esprit.autoloc.incidents.repository.IncidentRepository;
 
@@ -16,56 +17,72 @@ public class IncidentConfirmationService {
 
     private final IncidentConfirmationRepository repository;
     private final IncidentRepository incidentRepository;
+    private final IncidentRabbitPublisher eventPublisher;
 
-    public IncidentConfirmationService(IncidentConfirmationRepository repository,
-                                       IncidentRepository incidentRepository) {
+    public IncidentConfirmationService(
+            IncidentConfirmationRepository repository,
+            IncidentRepository incidentRepository,
+            IncidentRabbitPublisher eventPublisher) {
         this.repository = repository;
         this.incidentRepository = incidentRepository;
+        this.eventPublisher = eventPublisher;
     }
 
-    // CREATE
     public IncidentConfirmation create(IncidentConfirmation confirmation) {
         Incident incident = incidentRepository.findById(confirmation.getIncidentId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
                         "Incident introuvable : " + confirmation.getIncidentId()));
 
-        if (repository.existsByIncidentIdAndUserId(confirmation.getIncidentId(), confirmation.getUserId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+        if (repository.existsByIncidentIdAndUserId(
+                confirmation.getIncidentId(), confirmation.getUserId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Cet utilisateur a déjà donné son avis sur cet incident");
         }
-        if (incident.getReporterId() != null && incident.getReporterId().equals(confirmation.getUserId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+
+        if (incident.getReporterId() != null
+                && incident.getReporterId().equals(confirmation.getUserId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Le déclarant ne peut pas confirmer son propre incident");
         }
 
         confirmation.setId(null);
         confirmation.setCreatedAt(LocalDateTime.now());
-        return repository.save(confirmation);
+
+        IncidentConfirmation saved = repository.save(confirmation);
+        eventPublisher.publishConfirmationChanged(saved.getIncidentId());
+        return saved;
     }
 
-    // READ (liste, filtre facultatif par incident)
     public List<IncidentConfirmation> findAll(String incidentId) {
-        if (incidentId != null) return repository.findByIncidentId(incidentId);
+        if (incidentId != null) {
+            return repository.findByIncidentId(incidentId);
+        }
         return repository.findAll();
     }
 
-    // READ (une seule)
     public IncidentConfirmation findById(String id) {
         return repository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Confirmation introuvable : " + id));
+                new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Confirmation introuvable : " + id));
     }
 
-    // UPDATE : seuls l'avis et le commentaire sont modifiables
     public IncidentConfirmation update(String id, IncidentConfirmation data) {
         IncidentConfirmation existing = findById(id);
         existing.setConfirmed(data.getConfirmed());
         existing.setComment(data.getComment());
-        return repository.save(existing);
+
+        IncidentConfirmation saved = repository.save(existing);
+        eventPublisher.publishConfirmationChanged(existing.getIncidentId());
+        return saved;
     }
 
-    // DELETE
     public void delete(String id) {
-        findById(id);
+        IncidentConfirmation existing = findById(id);
         repository.deleteById(id);
+        eventPublisher.publishConfirmationChanged(existing.getIncidentId());
     }
 }

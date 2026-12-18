@@ -33,6 +33,89 @@ public class Incident {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    private String communityAssessment = "PENDING";
+    private int requiredConfirmations = 4;
+    private long confirmations;
+    private long contestations;
+
+    private String priorityAnalysisStatus = "NOT_STARTED";
+    private Integer priorityScore;
+    private String priorityLevel;
+    private String priorityRecommendedAction;
+    private LocalDateTime priorityAnalyzedAt;
+
+    public String getPriorityAnalysisStatus() {
+        return priorityAnalysisStatus;
+    }
+
+    public Integer getPriorityScore() {
+        return priorityScore;
+    }
+
+    public String getPriorityLevel() {
+        return priorityLevel;
+    }
+
+    public String getPriorityRecommendedAction() {
+        return priorityRecommendedAction;
+    }
+
+    public LocalDateTime getPriorityAnalyzedAt() {
+        return priorityAnalyzedAt;
+    }
+
+    public void setPriorityAnalysisStatus(String priorityAnalysisStatus) {
+        this.priorityAnalysisStatus = priorityAnalysisStatus;
+    }
+
+    public void setPriorityScore(Integer priorityScore) {
+        this.priorityScore = priorityScore;
+    }
+
+    public void setPriorityLevel(String priorityLevel) {
+        this.priorityLevel = priorityLevel;
+    }
+
+    public void setPriorityRecommendedAction(String priorityRecommendedAction) {
+        this.priorityRecommendedAction = priorityRecommendedAction;
+    }
+
+    public void setPriorityAnalyzedAt(LocalDateTime priorityAnalyzedAt) {
+        this.priorityAnalyzedAt = priorityAnalyzedAt;
+    }
+
+    public String getCommunityAssessment() {
+        return communityAssessment;
+    }
+
+    public void setCommunityAssessment(String communityAssessment) {
+        this.communityAssessment = communityAssessment;
+    }
+
+    public int getRequiredConfirmations() {
+        return requiredConfirmations;
+    }
+
+    public void setRequiredConfirmations(int requiredConfirmations) {
+        this.requiredConfirmations = requiredConfirmations;
+    }
+
+    public long getConfirmations() {
+        return confirmations;
+    }
+
+    public void setConfirmations(long confirmations) {
+        this.confirmations = confirmations;
+    }
+
+    public long getContestations() {
+        return contestations;
+    }
+
+    public void setContestations(long contestations) {
+        this.contestations = contestations;
+    }
+
     public Incident() {
     }
 

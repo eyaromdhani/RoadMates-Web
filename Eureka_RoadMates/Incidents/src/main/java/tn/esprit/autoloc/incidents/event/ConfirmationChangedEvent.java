@@ -1,4 +1,4 @@
 package tn.esprit.autoloc.incidents.event;
 
-public class ConfirmationChangedEvent {
+public record ConfirmationChangedEvent(String incidentId) {
 }
