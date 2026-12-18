@@ -10,5 +10,6 @@ public interface ReviewRepository extends MongoRepository<Review, String> {
     List<Review> findByRevieweeId(String revieweeId);
     List<Review> findByReviewerId(String reviewerId);
     List<Review> findByRideId(String rideId);
+    List<Review> findByRideIdInAndRevieweeId(List<String> rideIds, String revieweeId);
     Optional<Review> findByRideIdAndReviewerId(String rideId, String reviewerId);
 }

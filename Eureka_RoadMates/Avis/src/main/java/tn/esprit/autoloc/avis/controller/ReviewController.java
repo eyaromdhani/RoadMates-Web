@@ -1,10 +1,14 @@
 package tn.esprit.autoloc.avis.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
+import tn.esprit.autoloc.avis.dto.ReviewRequestDto;
 import tn.esprit.autoloc.avis.entity.Review;
 import tn.esprit.autoloc.avis.service.ReviewService;
 
@@ -13,18 +17,22 @@ import java.util.List;
 @RestController
 @RequestMapping("/reviews")
 @RequiredArgsConstructor
+@Validated
 public class ReviewController {
 
     private final ReviewService reviewService;
 
     @PostMapping
-    public ResponseEntity<Review> create(@Valid @RequestBody Review review) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.create(review));
+    public ResponseEntity<Review> create(@Valid @RequestBody ReviewRequestDto review) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.create(review.toEntity()));
     }
 
     @GetMapping
-    public List<Review> getAll() {
-        return reviewService.getAll();
+    public List<Review> getAll(
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "La page doit être positive") int page,
+            @RequestParam(defaultValue = "50") @Min(value = 1, message = "La taille doit être au moins 1")
+            @Max(value = 100, message = "La taille maximale est 100") int size) {
+        return reviewService.getAll(page, size);
     }
 
     @GetMapping("/{id}")
@@ -48,8 +56,8 @@ public class ReviewController {
     }
 
     @PutMapping("/{id}")
-    public Review update(@PathVariable String id, @Valid @RequestBody Review review) {
-        return reviewService.update(id, review);
+    public Review update(@PathVariable String id, @Valid @RequestBody ReviewRequestDto review) {
+        return reviewService.update(id, review.toEntity());
     }
 
     @DeleteMapping("/{id}")
