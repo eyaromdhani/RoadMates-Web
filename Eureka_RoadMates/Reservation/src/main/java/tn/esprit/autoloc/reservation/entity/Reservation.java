@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
@@ -25,6 +26,19 @@ public class Reservation {
     private Status status = Status.EN_ATTENTE;
 
     private LocalDateTime requestedAt = LocalDateTime.now();
+
+    private LocalDateTime expiresAt;
+
+    private Double priorityScore;
+
+    private Double unitPrice;
+    private Double amountPaid;
+    private UUID paymentId;
+    private LocalDateTime cancelledAt;
+    private Double amountRefunded;
+    private Boolean lateCancellation;
+    private Boolean reconfirmationRequired;
+    private LocalDateTime reconfirmDeadline;
 
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL)
     @JsonIgnore

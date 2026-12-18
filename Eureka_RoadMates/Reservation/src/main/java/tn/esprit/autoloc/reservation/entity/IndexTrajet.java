@@ -14,12 +14,17 @@ public class IndexTrajet {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(unique = true)
+    private Long trajetId;
+
     private Long driverId;
     private String departure;
     private String arrival;
     private LocalDateTime departAt;
     private double price;
     private int seatsLeft;
+    private Integer seatsTotal;
+    private String status;
 
     @OneToMany(mappedBy = "ride")
     @JsonIgnore

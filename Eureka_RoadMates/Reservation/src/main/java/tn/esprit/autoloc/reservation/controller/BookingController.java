@@ -1,5 +1,7 @@
 package tn.esprit.autoloc.reservation.controller;
 
+import tn.esprit.autoloc.reservation.dto.CancellationResult;
+import tn.esprit.autoloc.reservation.dto.WaitlistPosition;
 import tn.esprit.autoloc.reservation.entity.*;
 import tn.esprit.autoloc.reservation.service.ReservationService;
 import org.springframework.http.HttpStatus;
@@ -49,4 +51,43 @@ public class BookingController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) { service.delete(id); }
+
+    // POST /bookings/waitlist?rideId=5&passengerId=2&seats=1
+    @PostMapping("/waitlist")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WaitlistPosition joinWaitlist(@RequestParam Long rideId,
+                                         @RequestParam Long passengerId,
+                                         @RequestParam int seats) {
+        return service.joinWaitlist(rideId, passengerId, seats);
+    }
+
+    // GET /bookings/waitlist/ride/5  -> file ordonnée
+    @GetMapping("/waitlist/ride/{rideId}")
+    public List<Reservation> waitlistOfRide(@PathVariable Long rideId) {
+        return service.waitlistOfRide(rideId);
+    }
+
+    // GET /bookings/12/waitlist-position
+    @GetMapping("/{id}/waitlist-position")
+    public WaitlistPosition waitlistPosition(@PathVariable Long id) {
+        return service.waitlistPosition(id);
+    }
+
+    // POST /bookings/12/confirm
+    @PostMapping("/{id}/confirm")
+    public Reservation confirm(@PathVariable Long id) {
+        return service.confirm(id);
+    }
+
+    // POST /bookings/12/cancel
+    @PostMapping("/{id}/cancel")
+    public CancellationResult cancel(@PathVariable Long id) {
+        return service.cancel(id);
+    }
+
+    // POST /bookings/12/reconfirm
+    @PostMapping("/{id}/reconfirm")
+    public Reservation reconfirm(@PathVariable Long id) {
+        return service.reconfirm(id);
+    }
 }
