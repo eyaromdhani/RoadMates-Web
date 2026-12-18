@@ -26,7 +26,17 @@ public class Ride {
     @Column(name = "seats_total")            private Integer seatsTotal;
     @Column(name = "price_per_seat", precision = 8, scale = 2)
     private BigDecimal pricePerSeat;
-    @Column(length = 12) private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12) private RideStatus status;
+    /** Statut avant une suspension (alerte incident), pour pouvoir reprendre le trajet. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_before_suspension", length = 12)
+    private RideStatus statusBeforeSuspension;
+
+    @Column(name = "cancellation_reason", length = 200) private String cancellationReason;
+    @Column(name = "cancelled_at")   private LocalDateTime cancelledAt;
+    @Column(name = "penalty_points") private Integer penaltyPoints;
+    @Column(name = "seats_available") private Integer seatsAvailable;
     @Column(name = "created_at") private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "ride", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -36,5 +46,5 @@ public class Ride {
     private RideRecurrence recurrence;
 
     @PrePersist
-    void onCreate() { createdAt = LocalDateTime.now(); if (status == null) status = "OPEN"; }
+    void onCreate() { createdAt = LocalDateTime.now(); if (status == null) status =RideStatus.OPEN; }
 }
