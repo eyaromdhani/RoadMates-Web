@@ -2,16 +2,22 @@ package tn.esprit.autoloc.fidelite.service;
 
 import tn.esprit.autoloc.fidelite.entity.*;
 import tn.esprit.autoloc.fidelite.repository.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tn.esprit.autoloc.fidelite.config.FideliteRules;
+import tn.esprit.autoloc.fidelite.exception.BusinessException;
+import tn.esprit.autoloc.fidelite.messaging.event.RewardRedeemedEvent;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class LoyaltyService {
-    private static final int POINTS_RIDE_COMPLETED = 10;
+    public static final int POINTS_RIDE_COMPLETED = 10;
     private static final int POINTS_REVIEW_SUBMITTED = 5;
     private static final int SILVER_THRESHOLD = 100;
     private static final int GOLD_THRESHOLD = 300;
@@ -21,12 +27,18 @@ public class LoyaltyService {
     private final RewardRepository rewardRepository;
     private final BadgeRepository badgeRepository;
     private final UserBadgeRepository userBadgeRepository;
+    private final FideliteRules rules;
+    private final ApplicationEventPublisher events;
 
     public LoyaltyService(LoyaltyAccountRepository repository,
                           PointTransactionRepository transactionRepository,
                           RewardRepository rewardRepository,
                           BadgeRepository badgeRepository,
-                          UserBadgeRepository userBadgeRepository) {
+                          UserBadgeRepository userBadgeRepository,
+                          FideliteRules rules,
+                          ApplicationEventPublisher events) {
+        this.rules = rules;
+        this.events = events;
         this.repository = repository;
         this.transactionRepository = transactionRepository;
         this.rewardRepository = rewardRepository;
@@ -38,12 +50,12 @@ public class LoyaltyService {
 
     public LoyaltyAccount findById(UUID id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable : " + id));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Compte introuvable : " + id));
     }
 
     public LoyaltyAccount findByUser(String userId) {
         return repository.findByUserId(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Compte introuvable pour l'utilisateur : " + userId));
     }
 
@@ -68,6 +80,13 @@ public class LoyaltyService {
     /** Ajoute des points (RideCompleted +10, ReviewSubmitted +5). Idempotent grâce à eventId. */
     @Transactional
     public PointTransaction earn(String userId, String rideId, TransactionType type, UUID eventId) {
+        int points = (type == TransactionType.RIDE_COMPLETED) ? POINTS_RIDE_COMPLETED : POINTS_REVIEW_SUBMITTED;
+        return earnPoints(userId, rideId, type, eventId, points);
+    }
+
+    /** Variante avec montant calcule par l'appelant (bonus conducteur, bonus de reputation...). */
+    @Transactional
+    public PointTransaction earnPoints(String userId, String rideId, TransactionType type, UUID eventId, int points) {
         if (type == TransactionType.REDEMPTION) {
             throw new RuntimeException("Utiliser l'échange pour une REDEMPTION");
         }
@@ -81,7 +100,6 @@ public class LoyaltyService {
             return repository.save(n);
         });
 
-        int points = (type == TransactionType.RIDE_COMPLETED) ? POINTS_RIDE_COMPLETED : POINTS_REVIEW_SUBMITTED;
         a.setPointsBalance(a.getPointsBalance() + points);
         a.setLevel(computeLevel(a.getPointsBalance()));
         repository.save(a);
@@ -98,18 +116,46 @@ public class LoyaltyService {
         return t;
     }
 
-    /** Échange = transaction REDEMPTION (points négatifs, rewardId et montant en DT). */
-    @Transactional
-    public PointTransaction redeem(String userId, UUID rewardId) {
+    /**
+     * Controles d'un echange (sans effet de bord) : recompense active, solde suffisant,
+     * plafond de credit sur la periode glissante. Retourne la recompense visee.
+     */
+    @Transactional(readOnly = true)
+    public Reward assertCanRedeem(String userId, UUID rewardId) {
         LoyaltyAccount a = findByUser(userId);
         Reward reward = rewardRepository.findById(rewardId)
-                .orElseThrow(() -> new RuntimeException("Récompense introuvable : " + rewardId));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Récompense introuvable : " + rewardId));
         if (!reward.isActive()) {
-            throw new RuntimeException("Récompense inactive");
+            throw new BusinessException(HttpStatus.CONFLICT, "Récompense inactive");
         }
         if (a.getPointsBalance() < reward.getPointsCost()) {
-            throw new RuntimeException("Points insuffisants");
+            throw new BusinessException(HttpStatus.CONFLICT, "Points insuffisants : " + a.getPointsBalance()
+                    + " disponibles, " + reward.getPointsCost() + " requis");
         }
+        FideliteRules.Redeem cap = rules.getRedeem();
+        Instant since = Instant.now().minus(cap.getCapWindowDays(), ChronoUnit.DAYS);
+        BigDecimal alreadyCredited = transactionRepository
+                .findByAccountIdAndTypeAndCreatedAtAfter(a.getId(), TransactionType.REDEMPTION, since).stream()
+                .map(PointTransaction::getCreditAmountDT)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal requested = reward.getCreditAmountDT() == null ? BigDecimal.ZERO : reward.getCreditAmountDT();
+        if (alreadyCredited.add(requested).compareTo(cap.getCapDt()) > 0) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Plafond de " + cap.getCapDt() + " DT atteint sur "
+                    + cap.getCapWindowDays() + " jours (déjà échangé : " + alreadyCredited + " DT)");
+        }
+        return reward;
+    }
+
+    /**
+     * Échange = transaction REDEMPTION (points négatifs, rewardId et montant en DT).
+     * A appeler via {@link RedemptionService} (qui verifie d'abord le Wallet chez MS3).
+     * L'evenement RewardRedeemed est publie sur RabbitMQ seulement apres le commit.
+     */
+    @Transactional
+    public PointTransaction applyRedemption(String userId, UUID rewardId) {
+        Reward reward = assertCanRedeem(userId, rewardId);   // re-verifie dans la transaction
+        LoyaltyAccount a = findByUser(userId);
         a.setPointsBalance(a.getPointsBalance() - reward.getPointsCost());
         repository.save(a);
 
@@ -120,7 +166,11 @@ public class LoyaltyService {
         t.setReward(reward);
         t.setCreditAmountDT(reward.getCreditAmountDT());
         t.setEventId(UUID.randomUUID());
-        return transactionRepository.save(t);
+        t = transactionRepository.save(t);
+
+        events.publishEvent(new RewardRedeemedEvent(t.getEventId(), userId, reward.getPointsCost(),
+                reward.getCreditAmountDT(), reward.getId().toString()));
+        return t;
     }
 
     @Transactional

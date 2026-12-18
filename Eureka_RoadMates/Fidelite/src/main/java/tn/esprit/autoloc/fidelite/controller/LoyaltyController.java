@@ -2,6 +2,7 @@ package tn.esprit.autoloc.fidelite.controller;
 
 import tn.esprit.autoloc.fidelite.entity.*;
 import tn.esprit.autoloc.fidelite.service.LoyaltyService;
+import tn.esprit.autoloc.fidelite.service.RedemptionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -11,9 +12,11 @@ import java.util.UUID;
 @RequestMapping("/api/loyalty/accounts")
 public class LoyaltyController {
     private final LoyaltyService service;
+    private final RedemptionService redemptionService;
 
-    public LoyaltyController(LoyaltyService service) {
+    public LoyaltyController(LoyaltyService service, RedemptionService redemptionService) {
         this.service = service;
+        this.redemptionService = redemptionService;
     }
 
     @GetMapping
@@ -47,10 +50,11 @@ public class LoyaltyController {
     }
 
     // POST /api/loyalty/accounts/redeem?userId=5&rewardId=<uuid>
+    // -> verifie le Wallet via MS3 (Feign) puis publie RewardRedeemed (RabbitMQ)
     @PostMapping("/redeem")
     @ResponseStatus(HttpStatus.CREATED)
     public PointTransaction redeem(@RequestParam String userId, @RequestParam UUID rewardId) {
-        return service.redeem(userId, rewardId);
+        return redemptionService.redeem(userId, rewardId);
     }
 
     @DeleteMapping("/{id}")

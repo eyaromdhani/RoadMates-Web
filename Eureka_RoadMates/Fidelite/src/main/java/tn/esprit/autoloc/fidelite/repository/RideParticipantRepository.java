@@ -8,4 +8,5 @@ import java.util.UUID;
 public interface RideParticipantRepository extends JpaRepository<RideParticipant, UUID> {
     List<RideParticipant> findByRideId(String rideId);
     List<RideParticipant> findByUserId(String userId);
+    boolean existsByRideIdAndUserId(String rideId, String userId);
 }

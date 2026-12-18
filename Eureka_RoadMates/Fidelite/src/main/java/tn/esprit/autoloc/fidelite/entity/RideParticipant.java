@@ -4,6 +4,7 @@ import lombok.*;
 import java.util.UUID;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"rideId", "userId"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class RideParticipant {
     @Id
