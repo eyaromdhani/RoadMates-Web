@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.reservation.controller;
 
+import tn.esprit.autoloc.reservation.dto.BookingSummary;
 import tn.esprit.autoloc.reservation.dto.CancellationResult;
 import tn.esprit.autoloc.reservation.dto.WaitlistPosition;
 import tn.esprit.autoloc.reservation.entity.*;
@@ -51,6 +52,12 @@ public class BookingController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) { service.delete(id); }
+
+    // Utilisé par Trajets (modifier / annuler / démarrer / terminer un trajet)
+    @GetMapping("/ride/{rideId}/summary")
+    public BookingSummary summary(@PathVariable Long rideId) {
+        return service.summary(rideId);
+    }
 
     // POST /bookings/waitlist?rideId=5&passengerId=2&seats=1
     @PostMapping("/waitlist")

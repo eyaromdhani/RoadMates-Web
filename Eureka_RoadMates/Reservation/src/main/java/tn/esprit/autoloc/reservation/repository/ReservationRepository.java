@@ -12,6 +12,8 @@ import java.util.List;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
     List<Reservation> findByPassengerId(Long passengerId);
     List<Reservation> findByRideId(Long rideId);
+    // par id du trajet dans le ms Trajets (et non l'id local de IndexTrajet)
+    List<Reservation> findByRide_TrajetId(Long trajetId);
     List<Reservation> findByRideIdAndStatusOrderByPriorityScoreDescRequestedAtAsc(Long rideId, Status status);
     long countByPassengerIdAndLateCancellationTrueAndCancelledAtAfter(Long passengerId, LocalDateTime after);
     List<Reservation> findByStatusAndExpiresAtBefore(Status status, LocalDateTime now);

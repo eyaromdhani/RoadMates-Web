@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import tn.esprit.autoloc.reservation.client.PaiementClient;
 import tn.esprit.autoloc.reservation.client.dto.PaymentDto;
 import tn.esprit.autoloc.reservation.client.dto.PaymentRequestDto;
+import tn.esprit.autoloc.reservation.dto.BookingSummary;
 import tn.esprit.autoloc.reservation.dto.CancellationResult;
 import tn.esprit.autoloc.reservation.entity.*;
 import tn.esprit.autoloc.reservation.messaging.BookingEventPublisher;
@@ -374,6 +375,7 @@ public class ReservationService {
             r.setPaymentId(payment.id());
             r = repository.saveAndFlush(r);
             trace(r, old, Status.CONFIRMEE);
+            eventPublisher.publish("booking.confirmed", r, "Paiement accepté : " + amount + " DT");
             return r;
         } catch (RuntimeException e) {
             refundQuietly(r.getPassengerId(), payment.id());
@@ -712,5 +714,24 @@ public class ReservationService {
         h.setOldStatus(oldS);
         h.setNewStatus(newS);
         historiqueRepository.save(h);
+    }
+
+    // Bilan d'un trajet pour Trajets (modifier / annuler / démarrer / terminer)
+    @Transactional(readOnly = true)
+    public BookingSummary summary(Long trajetId) {
+        List<Reservation> all = repository.findByRide_TrajetId(trajetId);
+        List<Reservation> confirmed = all.stream()
+                .filter(r -> r.getStatus() == Status.CONFIRMEE)
+                .toList();
+        // places occupées = confirmées + bloquées (même règle que l'anti-surréservation S1)
+        int seatsBooked = all.stream()
+                .filter(r -> r.getStatus() == Status.CONFIRMEE || r.getStatus() == Status.EN_ATTENTE)
+                .mapToInt(Reservation::getSeats)
+                .sum();
+        List<BookingSummary.BookingLine> lines = confirmed.stream()
+                .map(r -> new BookingSummary.BookingLine(r.getId(), String.valueOf(r.getPassengerId()),
+                        r.getSeats(), r.getStatus().name()))
+                .toList();
+        return new BookingSummary(trajetId, confirmed.size(), seatsBooked, lines);
     }
 }
