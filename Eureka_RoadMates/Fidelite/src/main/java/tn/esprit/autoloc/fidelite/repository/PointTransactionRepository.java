@@ -11,4 +11,5 @@ public interface PointTransactionRepository extends JpaRepository<PointTransacti
     List<PointTransaction> findByAccountIdOrderByCreatedAtDesc(UUID accountId);
     Optional<PointTransaction> findByEventId(UUID eventId);
     long countByAccountIdAndType(UUID accountId, TransactionType type);
+    List<PointTransaction> findByAccountIdAndTypeAndCreatedAtAfter(UUID accountId, TransactionType type, java.time.Instant since);
 }
