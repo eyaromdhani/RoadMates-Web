@@ -20,3 +20,10 @@ exports.delete = asyncHandler(async (req, res) => {
   await service.remove(req.params.id);
   res.status(204).send();
 });
+const dashboardService = require('../services/dashboardService');
+
+// GET /api/notifications/user/:userId/dashboard
+exports.dashboard = asyncHandler(async (req, res) => {
+    const dashboard = await dashboardService.build(req.params.userId);
+    res.status(dashboard.partial ? 206 : 200).json(dashboard);   // 206 = contenu partiel
+});
