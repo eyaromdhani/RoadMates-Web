@@ -1,0 +1,17 @@
+# Fins de ligne normalisées (évite les faux conflits Windows / Linux)
+* text=auto
+
+# Scripts : fins de ligne imposées
+*.sh   text eol=lf
+mvnw   text eol=lf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# Fichiers binaires
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.docx binary
+*.pptx binary
+*.pdf  binary
+*.jar  binary

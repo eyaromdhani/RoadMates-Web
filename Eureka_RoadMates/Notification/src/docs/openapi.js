@@ -87,6 +87,17 @@ module.exports = {
             get: { tags: ['processed-event-controller'], parameters: [id('eventId')], responses: ok(ref('ProcessedEvent')) },
             delete: { tags: ['processed-event-controller'], parameters: [id('eventId')], responses: noContent },
         },
+        '/api/notifications/user/{userId}/dashboard': {
+            get: {
+                tags: ['notification-controller'],
+                summary: 'Tableau de bord agrégé (Reservation + Paiement + Fidélité + notifications)',
+                parameters: [id('userId')],
+                responses: {
+                    200: { description: 'Toutes les sources ont répondu' },
+                    206: { description: 'Réponse partielle : au moins un microservice indisponible' },
+                },
+            },
+        },
     },
     components: {
         schemas: {
@@ -107,14 +118,19 @@ module.exports = {
                 }],
             },
             ConversationInput: {
-                type: 'object', required: ['bookingId', 'driverId', 'passengerId'],
-                properties: { bookingId: { type: 'string' }, driverId: { type: 'string' }, passengerId: { type: 'string' } },
+                type: 'object', required: ['bookingId', 'requesterId'],
+                properties: {
+                    bookingId: { type: 'string', description: 'id de la réservation (ms Reservation)' },
+                    requesterId: { type: 'string', description: 'passager ou conducteur qui ouvre la conversation' },
+                },
             },
             Conversation: {
-                allOf: [ref('ConversationInput'), {
-                    type: 'object',
-                    properties: { id: { type: 'string' }, status: { type: 'string', enum: ['OPEN', 'CLOSED'] }, createdAt: { type: 'string', format: 'date-time' } },
-                }],
+                type: 'object',
+                properties: {
+                    id: { type: 'string' }, bookingId: { type: 'string' }, driverId: { type: 'string' },
+                    passengerId: { type: 'string' }, status: { type: 'string', enum: ['OPEN', 'CLOSED'] },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
             },
             MessageInput: {
                 type: 'object', required: ['senderId', 'content'],
