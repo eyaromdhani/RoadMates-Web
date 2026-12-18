@@ -2,8 +2,10 @@ package tn.esprit.autoloc.fidelite.service;
 
 import tn.esprit.autoloc.fidelite.entity.*;
 import tn.esprit.autoloc.fidelite.repository.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,12 +38,13 @@ public class LoyaltyService {
 
     public LoyaltyAccount findById(UUID id) {
         return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Compte introuvable : " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable : " + id));
     }
 
     public LoyaltyAccount findByUser(String userId) {
         return repository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("Compte introuvable pour l'utilisateur : " + userId));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Compte introuvable pour l'utilisateur : " + userId));
     }
 
     public List<PointTransaction> historique(String userId) {
