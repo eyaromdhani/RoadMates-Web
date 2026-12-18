@@ -9,8 +9,10 @@ import tn.esprit.autoloc.trajets.entity.Ride;
 import tn.esprit.autoloc.trajets.entity.RideRecurrence;
 import tn.esprit.autoloc.trajets.entity.RideStop;
 import tn.esprit.autoloc.trajets.entity.Vehicle;
+import tn.esprit.autoloc.trajets.messaging.RideEventPublisher;
 import tn.esprit.autoloc.trajets.repository.RideRepository;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +24,7 @@ public class RideService {
 
     private final RideRepository rideRepo;
     private final VehicleService vehicleService;
+    private final RideEventPublisher eventPublisher;
 
     public Ride create(Ride ride) {
         ride.setId(null);
@@ -56,6 +59,7 @@ public class RideService {
 
     public Ride update(Long id, Ride data) {
         Ride r = findById(id);
+        LocalDateTime previousDeparture = r.getDepartureDatetime();
         r.setFromCity(data.getFromCity());
         r.setToCity(data.getToCity());
         r.setDepartureDatetime(data.getDepartureDatetime());
@@ -92,13 +96,18 @@ public class RideService {
             rec.setStartDate(data.getRecurrence().getStartDate());
             rec.setEndDate(data.getRecurrence().getEndDate());
         }
-        return rideRepo.save(r);
+        Ride saved = rideRepo.save(r);
+        eventPublisher.publish("ride.updated", saved, previousDeparture);
+        return saved;
     }
 
     public Ride updateStatus(Long id, String status) {
         Ride r = findById(id);
         r.setStatus(status);
-        return rideRepo.save(r);
+        Ride saved = rideRepo.save(r);
+        String key = "CANCELLED".equalsIgnoreCase(status) ? "ride.cancelled" : "ride.updated";
+        eventPublisher.publish(key, saved, saved.getDepartureDatetime());
+        return saved;
     }
 
     public void delete(Long id) {

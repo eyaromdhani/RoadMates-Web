@@ -10,6 +10,8 @@ services:
       - "5432:5432"
     volumes:
       - roadmates-postgres-data:/var/lib/postgresql/data
+      # crée trajetsdb, reservationdb, fidelitedb au premier démarrage
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
   mongo:
     image: mongo:7
@@ -18,6 +20,13 @@ services:
       - "27017:27017"
     volumes:
       - roadmates-mongo-data:/data/db
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: roadmates-rabbitmq
+    ports:
+      - "5672:5672"     # microservices (AMQP)
+      - "15672:15672"   # interface web : http://localhost:15672 (guest / guest)
 
 volumes:
   roadmates-postgres-data:
