@@ -620,6 +620,52 @@ public class ReservationService {
         log.info("A2 : trajet #{} annulé -> {} réservation(s) annulée(s)", e.rideId(), count);
     }
 
+    // A3 : fin de trajet (ride.completed publié par Trajets) -> clôture de toutes les réservations
+    @Transactional
+    public void onRideCompleted(RideEvent e) {
+        IndexTrajet index = trajetRepository.findByTrajetId(e.rideId()).orElse(null);
+        if (index == null) {
+            return;                                   // aucune réservation sur ce trajet
+        }
+        index.setStatus("COMPLETED");
+        index.setSeatsLeft(0);
+        trajetRepository.save(index);
+
+        int completed = 0, expired = 0, waitlistClosed = 0;
+        for (Reservation r : repository.findByRideId(index.getId())) {
+            Status old = r.getStatus();
+            switch (old) {
+                case CONFIRMEE -> {                   // passager payé et transporté
+                    r.setStatus(Status.TERMINEE);
+                    repository.save(r);
+                    trace(r, old, Status.TERMINEE);
+                    eventPublisher.publish("booking.completed", r,
+                            "Trajet effectué : vous pouvez maintenant noter le conducteur");
+                    completed++;
+                }
+                case EN_ATTENTE -> {                  // jamais confirmée : place libérée sans frais
+                    r.setStatus(Status.EXPIREE);
+                    repository.save(r);
+                    trace(r, old, Status.EXPIREE);
+                    eventPublisher.publish("booking.expired", r,
+                            "Le trajet a eu lieu sans votre confirmation : réservation expirée, aucun frais");
+                    expired++;
+                }
+                case LISTE_ATTENTE -> {               // le trajet est passé : la liste d'attente est close
+                    r.setStatus(Status.EXPIREE);
+                    repository.save(r);
+                    trace(r, old, Status.EXPIREE);
+                    eventPublisher.publish("booking.waitlist-closed", r,
+                            "Le trajet a eu lieu : la liste d'attente est clôturée");
+                    waitlistClosed++;
+                }
+                default -> { }                        // idempotence : déjà terminée / annulée / expirée
+            }
+        }
+        log.info("A3 : trajet #{} terminé -> {} terminée(s), {} expirée(s), {} liste(s) d'attente clôturée(s)",
+                e.rideId(), completed, expired, waitlistClosed);
+    }
+
     // Le conducteur modifie : synchronisation + reconfirmation si l'horaire bouge de plus d'1 h
     @Transactional
     public void onRideUpdated(RideEvent e) {
