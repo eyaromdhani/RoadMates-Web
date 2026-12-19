@@ -83,4 +83,10 @@ public class RabbitConfig {
         return BindingBuilder.bind(rideEventsQueue).to(roadmatesExchange).with("ride.updated");
     }
 
+    // A3 : fin de trajet publiée par Trajets
+    @Bean
+    public Binding rideCompletedBinding(Queue rideEventsQueue, TopicExchange roadmatesExchange) {
+        return BindingBuilder.bind(rideEventsQueue).to(roadmatesExchange).with("ride.completed");
+    }
+
 }

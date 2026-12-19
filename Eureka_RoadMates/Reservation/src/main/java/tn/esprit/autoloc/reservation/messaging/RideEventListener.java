@@ -25,6 +25,7 @@ public class RideEventListener {
         switch (routingKey) {
             case "ride.cancelled" -> service.onRideCancelled(event);
             case "ride.updated" -> service.onRideUpdated(event);
+            case "ride.completed" -> service.onRideCompleted(event);
             default -> log.warn("Événement ignoré : {}", routingKey);
         }
     }
