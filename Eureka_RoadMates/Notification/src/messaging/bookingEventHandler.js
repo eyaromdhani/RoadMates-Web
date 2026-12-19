@@ -37,6 +37,13 @@ async function buildNotifications(key, e) {
     };
 
     switch (key) {
+        case 'booking.confirmed':
+            add(passenger, 'BOOKING_CONFIRMED', 'Réservation confirmée',
+                (e.reason ? `${e.reason}. ` : '') + `Vos ${seats} sur le trajet #${e.rideId} sont garanties.`);
+            add(await driverOf(e), 'BOOKING_CONFIRMED', 'Nouveau passager',
+                `La réservation #${ref} est payée : ${seats} réservée(s) sur votre trajet #${e.rideId}.`);
+            break;
+
         case 'booking.expired':
             add(passenger, 'BOOKING_EXPIRED', 'Réservation expirée',
                 `Votre réservation #${ref} n'a pas été payée à temps : vos ${seats} ont été libérées.`);
