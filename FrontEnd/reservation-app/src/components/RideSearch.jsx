@@ -68,9 +68,13 @@ export default function RideSearch({ passengerId, notify, onBooked }) {
 }
 
 function RideCard({ ride, index, passengerId, notify, onBooked }) {
-  const total = ride.seatsTotal ?? 0;
+  // Données parfois incomplètes (anciens trajets de test) : si on ne connaît pas les places,
+  // on laisse Reservation décider au lieu d'afficher « Complet » à tort.
+  const total = ride.seatsTotal ?? null;
   const left = ride.seatsAvailable ?? total;
-  const full = left <= 0 || ride.status === 'FULL';
+  const known = left !== null && left !== undefined;
+  const full = ride.status === 'FULL' || (known && left <= 0);
+  const price = ride.pricePerSeat !== null && ride.pricePerSeat !== undefined ? Number(ride.pricePerSeat) : null;
   const suspended = ride.status === 'SUSPENDED';
   const [seats, setSeats] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -93,7 +97,18 @@ function RideCard({ ride, index, passengerId, notify, onBooked }) {
       }
       onBooked();
     } catch (e) {
-      notify(e.message, 'red');
+      // Trajets dit « complet » mais Reservation a encore des places : on réserve directement
+      if (full && /pas complet/i.test(e.message)) {
+        try {
+          const b = await api.book(ride.id, passengerId, seats);
+          notify(`Il restait une place : réservation #${b.id} bloquée`, 'green');
+          onBooked();
+        } catch (e2) {
+          notify(e2.message, 'red');
+        }
+      } else {
+        notify(e.message, 'red');
+      }
     } finally {
       setBusy(false);
     }
@@ -108,7 +123,10 @@ function RideCard({ ride, index, passengerId, notify, onBooked }) {
           <div className="line" />
           <div className="stop"><span className="dot end" />{ride.toCity}</div>
         </div>
-        <div className="price">{money(ride.pricePerSeat)}<small>/ place</small></div>
+        <div className="price">
+          {price !== null ? money(price) : <span className="price-na">Prix à confirmer</span>}
+          <small>/ place</small>
+        </div>
       </div>
 
       <div className="meta">
@@ -120,24 +138,28 @@ function RideCard({ ride, index, passengerId, notify, onBooked }) {
       </div>
 
       <div className="seats" aria-label={`${left} places libres sur ${total}`}>
-        {Array.from({ length: total }).map((_, i) => (
+        {Array.from({ length: total ?? 0 }).map((_, i) => (
           <i key={i} className={`ti ti-armchair ${i < left ? 'free' : 'taken'}`} />
         ))}
-        <span>{full ? 'Complet' : `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}`}</span>
+        <span>
+          {full ? 'Complet'
+            : known ? `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}`
+              : 'Places à vérifier'}
+        </span>
       </div>
 
       <div className="ride-actions">
         <div className="stepper">
           <button onClick={() => setSeats((s) => Math.max(1, s - 1))} aria-label="Moins">−</button>
           <span>{seats}</span>
-          <button onClick={() => setSeats((s) => Math.min(full ? 4 : Math.max(1, left), s + 1))} aria-label="Plus">+</button>
+          <button onClick={() => setSeats((s) => Math.min(full || !known ? 4 : Math.max(1, left), s + 1))} aria-label="Plus">+</button>
         </div>
         {suspended ? (
           <span className="badge amber"><i className="ti ti-alert-triangle" /> Suspendu</span>
         ) : (
           <button className={full ? 'ghost' : 'primary'} onClick={act} disabled={busy}>
             {busy ? <i className="ti ti-loader-2 spin" /> : <i className={`ti ${full ? 'ti-list-numbers' : 'ti-ticket'}`} />}
-            {full ? "Liste d'attente" : `Réserver · ${money(seats * Number(ride.pricePerSeat ?? 0))}`}
+            {full ? "Liste d'attente" : price !== null ? `Réserver · ${money(seats * price)}` : 'Réserver'}
           </button>
         )}
       </div>

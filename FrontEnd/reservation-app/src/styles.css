@@ -227,3 +227,4 @@ input, select { font: inherit; color: inherit; }
 .custom input:focus { border-color: var(--brand-2); }
 .full { width: 100%; justify-content: center; }
 .field-error { color: var(--red) !important; font-size: 13px !important; margin: 8px 0 0 !important; }
+.price-na { font-size: 14px; color: var(--ink-3); font-weight: 500; }
