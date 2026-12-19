@@ -101,7 +101,7 @@ public class ReservationService {
         }
 
         // 2. Appel SYNCHRONE au ms Trajets : état réel du trajet
-        RideDto ride = fetchRide(rideId);
+        RideDto ride = requireComplete(fetchRide(rideId));
 
         // 3. Le trajet doit être ouvert
         if (!"OPEN".equalsIgnoreCase(ride.status())) {
@@ -166,14 +166,25 @@ public class ReservationService {
 
     // Appel Feign + traduction des erreurs techniques en erreurs métier
     private RideDto fetchRide(Long rideId) {
+        RideDto ride;
         try {
-            return trajetsClient.getRide(rideId);
+            ride = trajetsClient.getRide(rideId);
         } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trajet introuvable : " + rideId);
         } catch (FeignException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Le service Trajets est indisponible, réessayez plus tard");
         }
+        return ride;
+    }
+
+    // Trajet mal renseigné dans Trajets : on refuse proprement au lieu d'une NullPointerException
+    private RideDto requireComplete(RideDto ride) {
+        if (ride.seatsTotal() == null || ride.pricePerSeat() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Trajet #" + ride.id() + " incomplet (nombre de places ou prix manquant) : réservation impossible");
+        }
+        return ride;
     }
 
     // Crée ou met à jour la copie locale (IndexTrajet) à partir de la réponse de Trajets
@@ -348,7 +359,7 @@ public class ReservationService {
         }
 
         // 3. Appel SYNCHRONE n°1 : Trajets, le trajet est-il toujours valide ?
-        RideDto ride = fetchRide(r.getRide().getTrajetId());
+        RideDto ride = requireComplete(fetchRide(r.getRide().getTrajetId()));
         if (!"OPEN".equalsIgnoreCase(ride.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Le trajet n'est plus ouvert (statut : " + ride.status() + ") : confirmation impossible");
