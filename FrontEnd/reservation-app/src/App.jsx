@@ -4,6 +4,7 @@ import RideSearch from './components/RideSearch.jsx';
 import MyBookings from './components/MyBookings.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import Toasts from './components/Toasts.jsx';
+import Wallet from './components/Wallet.jsx';
 
 const PASSENGERS = [1, 2, 3, 4, 5];
 
@@ -38,6 +39,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [loadBookings]);
 
+  // Le solde change quand une réservation est payée ou remboursée
+  const walletKey = bookings.map((b) => `${b.id}:${b.status}:${b.amountPaid ?? 0}:${b.amountRefunded ?? 0}`).join('|');
+
   const active = bookings.filter((b) => ['EN_ATTENTE', 'CONFIRMEE', 'LISTE_ATTENTE'].includes(b.status)).length;
 
   return (
@@ -63,6 +67,7 @@ export default function App() {
               {PASSENGERS.map((p) => <option key={p} value={p}>Passager {p}</option>)}
             </select>
           </label>
+          <Wallet userId={passengerId} refreshKey={walletKey} notify={notify} />
           <NotificationBell userId={passengerId} />
         </div>
       </header>

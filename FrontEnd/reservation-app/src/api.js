@@ -1,14 +1,19 @@
 // Tous les appels passent par le Gateway (8888) grâce au proxy Vite : /api/<service>/...
 const BASE = '/api';
 
-async function request(method, path, params) {
+async function request(method, path, params, { body, userId } = {}) {
   const url = new URL(BASE + path, window.location.origin);
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
   }
-  const res = await fetch(url.pathname + url.search, { method });
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (userId !== undefined) headers['X-User-Id'] = String(userId);
+  const res = await fetch(url.pathname + url.search, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -37,6 +42,14 @@ export const api = {
   cancel: (id) => request('POST', `/reservation/bookings/${id}/cancel`),
   reconfirm: (id) => request('POST', `/reservation/bookings/${id}/reconfirm`),
   history: (id) => request('GET', `/reservation/bookings/${id}/history`),
+
+  // Paiement : portefeuille du passager (identifié par le header X-User-Id)
+  wallet: (userId) => request('GET', '/paiement/wallets/me', null, { userId }),
+  createWallet: (userId) =>
+    request('POST', '/paiement/wallets', null, { body: { ownerId: String(userId), initialBalance: 0 } }),
+  deposit: (userId, amount) =>
+    request('POST', '/paiement/wallets/me/deposit', null,
+      { userId, body: { amount, description: 'Rechargement depuis le front' } }),
 
   // Notification (Node.js)
   notifications: (userId) => request('GET', `/notification/api/notifications/user/${userId}`),
