@@ -75,6 +75,8 @@ function RideCard({ ride, index, passengerId, notify, onBooked }) {
   const known = left !== null && left !== undefined;
   const full = ride.status === 'FULL' || (known && left <= 0);
   const price = ride.pricePerSeat !== null && ride.pricePerSeat !== undefined ? Number(ride.pricePerSeat) : null;
+  // Sans nombre de places ou sans prix, Reservation refuse la réservation : on ne propose pas le bouton
+  const incomplete = total === null || price === null;
   const suspended = ride.status === 'SUSPENDED';
   const [seats, setSeats] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -154,7 +156,11 @@ function RideCard({ ride, index, passengerId, notify, onBooked }) {
           <span>{seats}</span>
           <button onClick={() => setSeats((s) => Math.min(full || !known ? 4 : Math.max(1, left), s + 1))} aria-label="Plus">+</button>
         </div>
-        {suspended ? (
+        {incomplete ? (
+          <span className="badge gray" title="Places ou prix manquants dans Trajets">
+            <i className="ti ti-info-circle" /> Trajet incomplet
+          </span>
+        ) : suspended ? (
           <span className="badge amber"><i className="ti ti-alert-triangle" /> Suspendu</span>
         ) : (
           <button className={full ? 'ghost' : 'primary'} onClick={act} disabled={busy}>
