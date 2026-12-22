@@ -70,7 +70,7 @@ public class LoyaltyService {
     @Transactional
     public LoyaltyAccount create(String userId) {
         if (repository.findByUserId(userId).isPresent()) {
-            throw new RuntimeException("Compte déjà existant pour : " + userId);
+            throw new BusinessException(HttpStatus.CONFLICT, "Compte déjà existant pour : " + userId);
         }
         LoyaltyAccount a = new LoyaltyAccount();
         a.setUserId(userId);
@@ -88,7 +88,7 @@ public class LoyaltyService {
     @Transactional
     public PointTransaction earnPoints(String userId, String rideId, TransactionType type, UUID eventId, int points) {
         if (type == TransactionType.REDEMPTION) {
-            throw new RuntimeException("Utiliser l'échange pour une REDEMPTION");
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Utiliser l'échange pour une REDEMPTION");
         }
         if (eventId != null) {
             var existing = transactionRepository.findByEventId(eventId);
@@ -100,8 +100,11 @@ public class LoyaltyService {
             return repository.save(n);
         });
 
+        // Le niveau et les badges de points reposent sur les points GAGNES depuis toujours :
+        // echanger des points contre du credit ne doit jamais faire redescendre de niveau.
+        long lifetime = transactionRepository.sumEarnedPoints(a.getId()) + Math.max(points, 0);
         a.setPointsBalance(a.getPointsBalance() + points);
-        a.setLevel(computeLevel(a.getPointsBalance()));
+        a.setLevel(computeLevel(lifetime));
         repository.save(a);
 
         PointTransaction t = new PointTransaction();
@@ -112,7 +115,7 @@ public class LoyaltyService {
         t.setEventId(eventId != null ? eventId : UUID.randomUUID());
         t = transactionRepository.save(t);
 
-        checkBadges(a);
+        checkBadges(a, lifetime);
         return t;
     }
 
@@ -127,6 +130,10 @@ public class LoyaltyService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Récompense introuvable : " + rewardId));
         if (!reward.isActive()) {
             throw new BusinessException(HttpStatus.CONFLICT, "Récompense inactive");
+        }
+        if (reward.getPointsCost() <= 0 || reward.getCreditAmountDT() == null
+                || reward.getCreditAmountDT().signum() <= 0) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Récompense mal configurée : coût ou crédit invalide");
         }
         if (a.getPointsBalance() < reward.getPointsCost()) {
             throw new BusinessException(HttpStatus.CONFLICT, "Points insuffisants : " + a.getPointsBalance()
@@ -168,31 +175,49 @@ public class LoyaltyService {
         t.setEventId(UUID.randomUUID());
         t = transactionRepository.save(t);
 
-        events.publishEvent(new RewardRedeemedEvent(t.getEventId(), userId, reward.getPointsCost(),
-                reward.getCreditAmountDT(), reward.getId().toString()));
+        // Credit verse directement par RedemptionService : pas d'evenement (sinon un futur ecouteur crediterait deux fois)
+        if (!rules.getRedeem().isCreditWalletDirectly()) {
+            events.publishEvent(new RewardRedeemedEvent(t.getEventId(), userId, reward.getPointsCost(),
+                    reward.getCreditAmountDT(), reward.getId().toString()));
+        }
         return t;
+    }
+
+    /**
+     * Annule un echange dont le credit Wallet n'a pas pu etre verse : les points sont rendus et la transaction
+     * REDEMPTION supprimee (comme si l'echange n'avait jamais eu lieu). Le niveau ne change pas (points gagnes).
+     */
+    @Transactional
+    public void revertRedemption(UUID transactionId) {
+        PointTransaction t = transactionRepository.findById(transactionId).orElse(null);
+        if (t == null || t.getType() != TransactionType.REDEMPTION) return;
+        LoyaltyAccount a = t.getAccount();
+        a.setPointsBalance(a.getPointsBalance() - t.getPoints());   // t.points est negatif
+        repository.save(a);
+        transactionRepository.delete(t);
     }
 
     @Transactional
     public void delete(UUID id) { repository.deleteById(id); }
 
     // BRONZE -> SILVER -> GOLD selon les points gagnés
-    private Level computeLevel(int points) {
+    private Level computeLevel(long points) {
         if (points >= GOLD_THRESHOLD) return Level.GOLD;
         if (points >= SILVER_THRESHOLD) return Level.SILVER;
         return Level.BRONZE;
     }
 
     // Badge obtenu quand le seuil de la condition est atteint (ex. 10 trajets terminés)
-    private void checkBadges(LoyaltyAccount a) {
+    private void checkBadges(LoyaltyAccount a, long lifetimePoints) {
         long rides = transactionRepository.countByAccountIdAndType(a.getId(), TransactionType.RIDE_COMPLETED);
         long reviews = transactionRepository.countByAccountIdAndType(a.getId(), TransactionType.REVIEW_SUBMITTED);
 
         for (Badge b : badgeRepository.findAll()) {
+            if (b.getConditionType() == null) continue;   // badge mal configure : ne doit jamais bloquer l'attribution de points
             long value = switch (b.getConditionType()) {
                 case RIDES_COMPLETED -> rides;
                 case REVIEWS_SUBMITTED -> reviews;
-                case POINTS_REACHED -> a.getPointsBalance();
+                case POINTS_REACHED -> lifetimePoints;
             };
             if (value >= b.getThreshold()
                     && !userBadgeRepository.existsByAccountIdAndBadgeId(a.getId(), b.getId())) {

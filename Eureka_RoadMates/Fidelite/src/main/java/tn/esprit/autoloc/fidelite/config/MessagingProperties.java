@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 public class MessagingProperties {
 
     private String exchange = "roadmates.events";
+    /** Exchange sur lequel MS5 (Avis) publie ses evenements (review.created...). */
+    private String avisExchange = "avis.events";
     private Routing routing = new Routing();
 
     @Getter @Setter
@@ -20,6 +22,10 @@ public class MessagingProperties {
         private String bookingConfirmed = "booking.confirmed";
         /** Publie par MS5 (Avis), consomme par Fidelite. */
         private String reviewSubmitted = "review.created";   // cle publiee par Avis
+        /** Publie par MS1 (Trajets) a la fin d'un trajet : declenche le reglement automatique des points. */
+        private String rideCompleted = "ride.completed";
+        /** Publie par MS2 (Reservation) : un passager qui annule ne doit plus gagner de points. */
+        private String bookingCancelled = "booking.cancelled";
         /** Publie par Fidelite, consomme par MS3 (Paiement). */
         private String rewardRedeemed = "reward.redeemed";
     }

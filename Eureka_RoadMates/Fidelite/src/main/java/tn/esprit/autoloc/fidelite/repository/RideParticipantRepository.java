@@ -9,4 +9,5 @@ public interface RideParticipantRepository extends JpaRepository<RideParticipant
     List<RideParticipant> findByRideId(String rideId);
     List<RideParticipant> findByUserId(String userId);
     boolean existsByRideIdAndUserId(String rideId, String userId);
+    long deleteByRideIdAndUserIdAndRole(String rideId, String userId, tn.esprit.autoloc.fidelite.entity.Role role);
 }

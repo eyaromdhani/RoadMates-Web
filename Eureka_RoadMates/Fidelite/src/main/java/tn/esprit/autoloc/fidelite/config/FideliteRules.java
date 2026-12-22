@@ -39,5 +39,10 @@ public class FideliteRules {
     public static class Redeem {
         private BigDecimal capDt = new BigDecimal("100");
         private int capWindowDays = 30;
+        /**
+         * true : Fidelite verse elle-meme le credit via POST /wallets/me/deposit de Paiement (Paiement n'ecoute pas
+         * reward.redeemed) ; dans ce cas l'evenement n'est pas publie. false : seul l'evenement est publie.
+         */
+        private boolean creditWalletDirectly = true;
     }
 }
