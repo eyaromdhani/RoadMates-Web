@@ -569,6 +569,46 @@ public class ReservationService {
         return BigDecimal.valueOf(v).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 
+    // ===================== PAIEMENT À L'INITIATIVE DU MS PAIEMENT =====================
+
+    // Paiement a déjà bloqué les fonds (escrow) : on confirme sans débiter une seconde fois
+    @Transactional
+    public Reservation confirmPaid(Long reservationId, UUID paymentId, BigDecimal amount) {
+        Reservation r = findById(reservationId);
+        if (r.getStatus() != Status.EN_ATTENTE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Seule une réservation EN_ATTENTE peut être confirmée (statut actuel : " + r.getStatus() + ")");
+        }
+        if (r.getExpiresAt() == null || r.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE,
+                    "Le délai de paiement de " + HOLD_MINUTES + " min est dépassé : refaites une réservation");
+        }
+        r.setStatus(Status.CONFIRMEE);
+        r.setPaymentId(paymentId);
+        r.setAmountPaid(amount.doubleValue());
+        r = repository.saveAndFlush(r);
+        trace(r, Status.EN_ATTENTE, Status.CONFIRMEE);
+        eventPublisher.publish("booking.confirmed", r, "Paiement accepté : " + amount + " DT");
+        return r;
+    }
+
+    // Paiement a déjà remboursé selon sa politique : on annule sans rembourser une seconde fois
+    @Transactional
+    public Reservation cancelRefunded(Long reservationId, BigDecimal refunded) {
+        LocalDateTime now = LocalDateTime.now();
+        Reservation r = findById(reservationId);
+        if (r.getStatus() != Status.CONFIRMEE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Seule une réservation CONFIRMEE peut être remboursée (statut actuel : " + r.getStatus() + ")");
+        }
+        double paid = r.getAmountPaid() != null ? r.getAmountPaid() : 0;
+        markCancelled(r, Status.CONFIRMEE, now, refunded.doubleValue(), refunded.doubleValue() < paid);
+        eventPublisher.publish("booking.cancelled", r,
+                "Annulée par le passager : remboursement " + refunded + " DT");
+        promoteWaitlist(r.getRide(), now);
+        return r;
+    }
+
     // ===================== A1 : EXPIRATION AUTOMATIQUE =====================
 
     @Transactional
