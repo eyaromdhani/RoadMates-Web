@@ -2,6 +2,10 @@ package tn.esprit.autoloc.paiement.entity;
 
 public enum WalletTransactionType {
     CREDIT,
+    TOPUP,
     PAYMENT,
-    REFUND
+    PAYOUT,
+    REFUND,
+    REWARD_CREDIT,
+    PLATFORM_FEE
 }
