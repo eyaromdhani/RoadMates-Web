@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { reviewsService } from '../../services/reviewsService';
 import type { Review } from '../../types/avis';
-import { formatDateTime } from '../../utils/format';
+import { formatAdminUser, formatDateTime } from '../../utils/format';
 import RideReliabilityCard from '../shared/RideReliabilityCard';
 import { StarDisplay } from '../shared/StarRating';
 
@@ -38,7 +38,7 @@ export default function RideReliabilityScreen() {
               className="input"
               value={inputRideId}
               onChange={(e) => setInputRideId(e.target.value)}
-              placeholder="Ex. UUID du trajet"
+              placeholder="ID numérique du trajet (ex. 1, 2, 3…)"
               required
             />
           </div>
@@ -81,8 +81,8 @@ export default function RideReliabilityScreen() {
                     <StarDisplay value={rev.rating} />
                     <span className="muted">{formatDateTime(rev.createdAt)}</span>
                   </div>
-                  <div className="muted">
-                    De <strong className="mono">{rev.reviewerId}</strong> vers <strong className="mono">{rev.revieweeId}</strong>
+                  <div className="muted" style={{ fontSize: 13 }}>
+                    De <strong>{formatAdminUser(rev.reviewerId)}</strong> vers <strong>{formatAdminUser(rev.revieweeId)}</strong>
                   </div>
                   <p style={{ margin: 0 }}>{rev.comment || <em className="muted">Sans commentaire</em>}</p>
                 </article>

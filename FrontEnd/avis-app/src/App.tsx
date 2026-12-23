@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminScreen from './components/screens/AdminScreen';
-import DriverDashboardScreen from './components/screens/DriverDashboardScreen';
 import GivenReviewsScreen from './components/screens/GivenReviewsScreen';
 import RankedSearchScreen from './components/screens/RankedSearchScreen';
 import ReputationScreen from './components/screens/ReputationScreen';
 import ReviewRightsScreen from './components/screens/ReviewRightsScreen';
 import Toasts, { type ToastItem } from './components/shared/Toasts';
-import { getUserProfile, USER_PROFILES } from './utils/format';
+import { USER_PROFILES } from './utils/format';
 
-type TabId = 'rights' | 'given' | 'reputation' | 'search' | 'dashboard' | 'admin';
+type TabId = 'rights' | 'given' | 'reputation' | 'search' | 'admin';
 
 const HERO: Record<TabId, [string, string]> = {
   rights: ['Mes droits d’avis', 'Consultez vos droits en attente et évaluez vos trajets terminés.'],
   given: ['Mes avis donnés', 'Modifiez vos notes et commentaires ou supprimez un avis publié.'],
-  reputation: ['Ma réputation', 'Votre score de confiance sur 100, votre niveau et les avis reçus.'],
+  reputation: ['Réputation & Activité', 'Votre score de confiance, les avis reçus et le suivi de vos trajets publiés.'],
   search: ['Recherche classée par réputation', 'Trouvez des trajets triés selon la fiabilité du conducteur et consultez leur fiche fiabilité.'],
-  dashboard: ['Tableau de bord conducteur', 'Suivez votre taux de remplissage, vos notes moyennes et les trajets signalés.'],
   admin: ['Administration & Démonstration', 'Outils techniques séparés de l’espace utilisateur (génération de droits, maintenance, inspection rideId, supervision).'],
 };
 
@@ -60,13 +58,10 @@ export default function App() {
             <i className="ti ti-message-check" /> Avis donnés
           </button>
           <button type="button" className={tab === 'reputation' ? 'on' : ''} onClick={() => setTab('reputation')}>
-            <i className="ti ti-award" /> Ma réputation
+            <i className="ti ti-award" /> Réputation & Activité
           </button>
           <button type="button" className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>
             <i className="ti ti-search" /> Recherche fiable
-          </button>
-          <button type="button" className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')}>
-            <i className="ti ti-chart-bar" /> Conducteur
           </button>
           <button
             type="button"
@@ -78,15 +73,6 @@ export default function App() {
         </nav>
 
         <div className="right">
-          {(() => {
-            const current = getUserProfile(userId);
-            return current.role ? (
-              <span className={`badge ${current.role === 'Conducteur' ? 'violet' : 'blue'}`}>
-                <i className={`ti ${current.role === 'Conducteur' ? 'ti-steering-wheel' : 'ti-user'}`} />
-                {current.role}
-              </span>
-            ) : null;
-          })()}
           <div className="who">
             <i className="ti ti-user" />
             {!customMode && USER_PROFILES.some((p) => p.id === userId) ? (
@@ -104,7 +90,7 @@ export default function App() {
               >
                 {USER_PROFILES.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.fullName} — {p.role}
+                    {p.fullName}
                   </option>
                 ))}
                 <option value="__custom__">Autre ID…</option>
@@ -153,7 +139,6 @@ export default function App() {
         {tab === 'given' && <GivenReviewsScreen key={refreshTick} userId={userId} notify={notify} />}
         {tab === 'reputation' && <ReputationScreen key={refreshTick} userId={userId} />}
         {tab === 'search' && <RankedSearchScreen />}
-        {tab === 'dashboard' && <DriverDashboardScreen userId={userId} />}
         {tab === 'admin' && <AdminScreen notify={notify} />}
       </main>
 

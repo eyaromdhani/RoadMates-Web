@@ -49,37 +49,35 @@ export function formatPercent(value: number | null | undefined): string {
 export interface UserProfile {
   id: string;
   fullName: string;
-  role: 'Passager' | 'Conducteur';
 }
 
 export const USER_PROFILES: UserProfile[] = [
-  { id: '1', fullName: 'Youssef Ben Ali', role: 'Passager' },
-  { id: '2', fullName: 'Sarra Mansouri', role: 'Passager' },
-  { id: '3', fullName: 'Mehdi Trabelsi', role: 'Passager' },
-  { id: '4', fullName: 'Ines Gharbi', role: 'Passager' },
-  { id: '5', fullName: 'Amine Jaziri', role: 'Passager' },
-  { id: '11111111-1111-1111-1111-111111111111', fullName: 'Karim Bouazizi', role: 'Conducteur' },
-  { id: '22222222-2222-2222-2222-222222222222', fullName: 'Nour Haddad', role: 'Conducteur' },
-  { id: '33333333-3333-3333-3333-333333333333', fullName: 'Sami Khelifi', role: 'Conducteur' },
-  { id: '44444444-4444-4444-4444-444444444444', fullName: 'Rim Ayari', role: 'Conducteur' },
+  { id: '1', fullName: 'Youssef Ben Ali' },
+  { id: '2', fullName: 'Sarra Mansouri' },
+  { id: '3', fullName: 'Mehdi Trabelsi' },
+  { id: '4', fullName: 'Ines Gharbi' },
+  { id: '5', fullName: 'Amine Jaziri' },
+  { id: '11111111-1111-1111-1111-111111111111', fullName: 'Karim Bouazizi' },
+  { id: '22222222-2222-2222-2222-222222222222', fullName: 'Nour Haddad' },
+  { id: '33333333-3333-3333-3333-333333333333', fullName: 'Sami Khelifi' },
+  { id: '44444444-4444-4444-4444-444444444444', fullName: 'Rim Ayari' },
 ];
 
 const USER_MAP = new Map<string, UserProfile>(USER_PROFILES.map((u) => [u.id, u]));
 
-export function getUserProfile(userId: string | null | undefined): {
-  fullName: string;
-  role: 'Passager' | 'Conducteur' | null;
-} {
-  if (!userId) return { fullName: 'Utilisateur', role: null };
+export function formatUserName(userId: string | null | undefined): string {
+  if (!userId) return 'Utilisateur';
   const found = USER_MAP.get(userId);
-  if (found) return { fullName: found.fullName, role: found.role };
-  if (/^\d+$/.test(userId)) return { fullName: `Membre #${userId}`, role: null };
-  return { fullName: `Membre ${userId.slice(0, 6)}`, role: null };
+  if (found) return found.fullName;
+  if (/^\d+$/.test(userId)) return `Membre #${userId}`;
+  return `Membre ${userId.slice(0, 6)}`;
 }
 
-export function formatUserName(userId: string | null | undefined): string {
-  const { fullName, role } = getUserProfile(userId);
-  return role ? `${fullName} (${role})` : fullName;
+export function formatAdminUser(userId: string | null | undefined): string {
+  if (!userId) return 'Utilisateur';
+  const found = USER_MAP.get(userId);
+  if (found) return `${found.fullName} (${userId})`;
+  return userId;
 }
 
 export const RIGHT_STATUS_META: Record<

@@ -1,29 +1,39 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { dashboardService } from '../../services/dashboardService';
 import { reviewsService } from '../../services/reviewsService';
 import { computeTrustLevel, trustScoreService } from '../../services/trustScoreService';
-import type { Review, TrustScore } from '../../types/avis';
-import { formatDateTime, formatUserName } from '../../utils/format';
+import type { DriverDashboard, Review, TrustScore } from '../../types/avis';
+import { formatDateTime, formatPercent, formatUserName } from '../../utils/format';
 import { TrustBadge } from '../shared/Badges';
 import { StarDisplay } from '../shared/StarRating';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ReputationScreen({ userId }: { userId: string }) {
   const [score, setScore] = useState<TrustScore | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadReputation = useCallback(async () => {
-    if (!userId.trim()) return;
+  const loadProfile = useCallback(async () => {
+    const trimmed = userId.trim();
+    if (!trimmed) return;
+
     setLoading(true);
     setError(null);
     try {
-      const [ts, list] = await Promise.all([
-        trustScoreService.getByUserId(userId.trim()),
-        reviewsService.getByReviewee(userId.trim()),
+      const [ts, list, dash] = await Promise.all([
+        trustScoreService.getByUserId(trimmed),
+        reviewsService.getByReviewee(trimmed),
+        UUID_REGEX.test(trimmed)
+          ? dashboardService.getDriverDashboard(trimmed).catch(() => null)
+          : Promise.resolve(null),
       ]);
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       setScore(ts);
       setReviews(list);
+      setDashboard(dash);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible de charger la réputation');
     } finally {
@@ -32,15 +42,15 @@ export default function ReputationScreen({ userId }: { userId: string }) {
   }, [userId]);
 
   useEffect(() => {
-    loadReputation();
-  }, [loadReputation]);
+    loadProfile();
+  }, [loadProfile]);
 
   if (!userId.trim()) {
     return (
       <div className="empty">
         <i className="ti ti-user-question" />
-        <h3>Identifiant utilisateur requis</h3>
-        <p>Saisissez un identifiant utilisateur pour consulter sa réputation et ses avis reçus.</p>
+        <h3>Utilisateur requis</h3>
+        <p>Sélectionnez un utilisateur dans la barre supérieure pour consulter sa réputation et son activité.</p>
       </div>
     );
   }
@@ -48,14 +58,28 @@ export default function ReputationScreen({ userId }: { userId: string }) {
   const level = computeTrustLevel(score);
   const pct = score ? Math.min(100, Math.max(0, Math.round(score.score))) : 0;
 
+  // Fallback si rawAverageRating vaut 0 sur un document créé avant la mise à jour backend
+  const displayedAverage = (() => {
+    if (!score || score.reviewCount === 0) return 0;
+    if (score.rawAverageRating && score.rawAverageRating > 0) return score.rawAverageRating;
+    if (reviews.length > 0) {
+      return reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+    }
+    return score.averageRating;
+  })();
+
+  const flaggedCount = dashboard ? dashboard.rides.filter((r) => r.flagged).length : 0;
+
   return (
     <div className="stack">
       <div className="row-between">
         <div>
-          <h2 className="section-title" style={{ marginTop: 0 }}>Ma réputation</h2>
-          <p className="muted">Score de confiance calculé à partir des avis reçus (pondération bayésienne et récence).</p>
+          <h2 className="section-title" style={{ marginTop: 0 }}>
+            Profil de {formatUserName(userId)}
+          </h2>
+          <p className="muted">Score de confiance, avis reçus et suivi des trajets publiés.</p>
         </div>
-        <button type="button" className="ghost sm" onClick={loadReputation} disabled={loading}>
+        <button type="button" className="ghost sm" onClick={loadProfile} disabled={loading}>
           <i className={`ti ti-refresh ${loading ? 'spin' : ''}`} /> Actualiser
         </button>
       </div>
@@ -70,7 +94,7 @@ export default function ReputationScreen({ userId }: { userId: string }) {
       {loading && !score && reviews.length === 0 ? (
         <div className="loading-box">
           <i className="ti ti-loader-2 spin" />
-          <p>Chargement de la réputation…</p>
+          <p>Chargement du profil et de la réputation…</p>
         </div>
       ) : (
         <section className="card">
@@ -90,20 +114,125 @@ export default function ReputationScreen({ userId }: { userId: string }) {
 
               {score && score.reviewCount > 0 ? (
                 <div className="row-gap">
-                  <StarDisplay value={score.rawAverageRating ?? score.averageRating} />
-                  <strong>{(score.rawAverageRating ?? score.averageRating).toFixed(2)} / 5</strong>
+                  <StarDisplay value={displayedAverage} />
+                  <strong>{displayedAverage.toFixed(2)} / 5</strong>
                   <span className="muted">
                     ({score.reviewCount} avis · mis à jour le {formatDateTime(score.updatedAt)})
                   </span>
                 </div>
               ) : (
                 <p className="muted" style={{ margin: 0 }}>
-                  NOUVEAU, aucun avis pour l'instant.
+                  Nouveau membre, aucun avis reçu pour l'instant.
                 </p>
               )}
             </div>
           </div>
         </section>
+      )}
+
+      {/* Section activité conducteur (uniquement si l'utilisateur a publié des trajets) */}
+      {dashboard && dashboard.totalRides > 0 && (
+        <>
+          <h3 className="section-title">Activité en tant que conducteur</h3>
+          <div className="kpi-grid">
+            <div className="kpi">
+              <div className="kpi-label">Trajets publiés</div>
+              <div className="kpi-value">{dashboard.totalRides}</div>
+              <div className="kpi-sub">Total des trajets</div>
+            </div>
+
+            <div className="kpi">
+              <div className="kpi-label">Remplissage global</div>
+              <div className="kpi-value">{formatPercent(dashboard.globalFillRate)}</div>
+              <div className="kpi-sub">
+                <div className="bar-track" style={{ marginTop: 6 }}>
+                  <div
+                    className="bar-fill"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        dashboard.globalFillRate <= 1 ? dashboard.globalFillRate * 100 : dashboard.globalFillRate,
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="kpi">
+              <div className="kpi-label">Avis sur vos trajets</div>
+              <div className="kpi-value">{dashboard.totalReviews}</div>
+              <div className="kpi-sub">Évaluations reçues</div>
+            </div>
+
+            <div className="kpi">
+              <div className="kpi-label">Trajets signalés</div>
+              <div className="kpi-value" style={{ color: flaggedCount > 0 ? 'var(--red)' : 'var(--green)' }}>
+                {flaggedCount}
+              </div>
+              <div className="kpi-sub">Note moyenne &lt; 3 / 5</div>
+            </div>
+          </div>
+
+          <section className="card">
+            <h4 style={{ marginTop: 0, marginBottom: 8 }}>Détail par trajet ({dashboard.rides.length})</h4>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Trajet</th>
+                    <th>Départ</th>
+                    <th>Remplissage</th>
+                    <th>Note moyenne</th>
+                    <th>État</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.rides.map((ride) => {
+                    const fillPct = ride.fillRate <= 1 ? Math.round(ride.fillRate * 100) : Math.round(ride.fillRate);
+                    return (
+                      <tr key={ride.rideId} className={ride.flagged ? 'flagged-row' : undefined}>
+                        <td>
+                          <strong>{ride.fromCity} → {ride.toCity}</strong>
+                        </td>
+                        <td>{formatDateTime(ride.departure)}</td>
+                        <td style={{ minWidth: 160 }}>
+                          <div className="row-between" style={{ fontSize: 12, marginBottom: 4 }}>
+                            <span>{ride.seatsBooked} / {ride.seatsTotal} places</span>
+                            <strong>{fillPct} %</strong>
+                          </div>
+                          <div className="bar-track">
+                            <div className={`bar-fill ${ride.flagged ? 'warn' : ''}`} style={{ width: `${Math.min(100, fillPct)}%` }} />
+                          </div>
+                        </td>
+                        <td>
+                          {ride.averageRating !== null ? (
+                            <span>
+                              <strong>{ride.averageRating.toFixed(1)}</strong> / 5 ({ride.reviewCount} avis)
+                            </span>
+                          ) : (
+                            <span className="muted">Aucun avis</span>
+                          )}
+                        </td>
+                        <td>
+                          {ride.flagged ? (
+                            <span className="badge red">
+                              <i className="ti ti-flag" /> Signalé
+                            </span>
+                          ) : (
+                            <span className="badge green">
+                              <i className="ti ti-check" /> Normal
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
 
       <h3 className="section-title">Avis reçus ({reviews.length})</h3>
@@ -112,7 +241,7 @@ export default function ReputationScreen({ userId }: { userId: string }) {
         <div className="empty">
           <i className="ti ti-award" />
           <h3>Aucun avis reçu</h3>
-          <p>Dès qu'un passager ou un conducteur vous évaluera, ses commentaires apparaîtront ici.</p>
+          <p>Dès qu'un utilisateur vous évaluera après un trajet, ses commentaires apparaîtront ici.</p>
         </div>
       ) : (
         <div className="grid">
