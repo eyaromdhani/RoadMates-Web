@@ -93,6 +93,19 @@ public class BookingController {
     }
 
     // POST /bookings/12/reconfirm
+    // Appelé par Paiement après blocage des fonds (escrow)
+    @PostMapping("/{id}/payment-confirmed")
+    public Reservation paymentConfirmed(@PathVariable Long id, @RequestParam java.util.UUID paymentId,
+                                        @RequestParam java.math.BigDecimal amount) {
+        return service.confirmPaid(id, paymentId, amount);
+    }
+
+    // Appelé par Paiement après remboursement
+    @PostMapping("/{id}/payment-refunded")
+    public Reservation paymentRefunded(@PathVariable Long id, @RequestParam java.math.BigDecimal amount) {
+        return service.cancelRefunded(id, amount);
+    }
+
     @PostMapping("/{id}/reconfirm")
     public Reservation reconfirm(@PathVariable Long id) {
         return service.reconfirm(id);
