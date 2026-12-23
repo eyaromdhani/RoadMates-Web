@@ -93,6 +93,19 @@ class ContractCompatibilityTests {
     }
 
     @Test
+    void cancellationBetween2And24HoursSharesTheMoneyEvenIfItArrivesBeforeTheConfirmation() throws Exception {
+        String user = "" + passenger;
+        walletService.ensureExists(user);
+        walletService.deposit(user, new AmountRequest(new BigDecimal("50.00"), "test"));
+        Payment p = paymentService.pay(user, new CreatePaymentRequest(driver, new BigDecimal("20.00"), "S3"));
+        consumer.onBookingCancelled(json.readValue(bookingJson("booking.cancelled", p.getId(), 10), BookingCancelledEvent.class));
+        consumer.onBookingConfirmed(json.readValue(bookingJson("booking.confirmed", p.getId(), 10), BookingConfirmedEvent.class));
+        assertBalance(user, "40.00");
+        assertBalance(driver, "9.00");
+        assertThat(payments.findById(p.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.PARTIALLY_REFUNDED);
+    }
+
+    @Test
     void rewardAlreadyDepositedByFideliteIsCreditedOnce() {
         String user = "" + passenger;
         UUID rewardId = UUID.randomUUID();

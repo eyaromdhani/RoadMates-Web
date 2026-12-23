@@ -199,6 +199,12 @@ public class PaymentAsyncEventProcessor {
         }
 
         Optional<Payment> heldOpt = payments.findByBookingIdAndStatusForUpdate(event.bookingId(), PaymentStatus.HELD);
+        // Paiement pas encore rattache (annulation arrivee avant booking.confirmed, ou ancien paiement)
+        if (heldOpt.isEmpty() && event.paymentId() != null && event.passengerId() != null) {
+            heldOpt = payments.findByIdAndWalletOwnerIdForUpdate(event.paymentId(), event.passengerId().trim())
+                    .filter(p -> p.getStatus() == PaymentStatus.COMPLETED);
+            heldOpt.ifPresent(p -> p.holdForBooking(event.bookingId(), event.rideId()));
+        }
         if (heldOpt.isEmpty()) {
             processedEvents.save(new ProcessedEvent(eventId, "BOOKING_CANCELLED_NOOP",
                     "No HELD payment found for booking #" + event.bookingId()));
