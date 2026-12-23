@@ -475,15 +475,13 @@ public class ReservationService {
 
         // 5. Appel SYNCHRONE n°2 : Paiement (seulement si la réservation a été payée)
         if (old == Status.CONFIRMEE && r.getPaymentId() != null && percent > 0) {
-            refundPayment(r);                     // remboursement total
-            refunded = paid;
-            if (percent < 100) {                  // le conducteur garde sa part
-                fee = round2(paid * (100 - percent) / 100.0);
-                if (chargeCancellationFee(r, ride, fee)) {
-                    refunded = round2(paid - fee);
-                } else {
-                    fee = 0;                      // frais non prélevés : le passager garde tout
-                }
+            if (percent == 100) {
+                refundPayment(r);                 // remboursement total immédiat
+                refunded = paid;
+            } else {
+                // Partage passager / conducteur : fait par Paiement à la réception de booking.cancelled
+                refunded = round2(paid * percent / 100.0);
+                fee = round2(paid - refunded);
             }
         } else if (old == Status.CONFIRMEE) {
             fee = paid;                           // 0 % : le conducteur garde tout
@@ -549,19 +547,6 @@ public class ReservationService {
         } catch (FeignException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Le service Paiement est indisponible : la réservation n'a pas été annulée");
-        }
-    }
-
-    // Frais d'annulation : nouveau paiement du passager vers le conducteur
-    private boolean chargeCancellationFee(Reservation r, RideDto ride, double fee) {
-        try {
-            paiementClient.pay(String.valueOf(r.getPassengerId()), new PaymentRequestDto(
-                    String.valueOf(ride.driverId()),
-                    BigDecimal.valueOf(fee).setScale(2, RoundingMode.HALF_UP),
-                    "Frais d'annulation reservation #" + r.getId()));
-            return true;
-        } catch (FeignException e) {
-            return false;
         }
     }
 
