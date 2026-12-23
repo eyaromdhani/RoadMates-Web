@@ -22,7 +22,21 @@ export default function Wallet({ userId, refreshKey, notify }) {
     }
   }, [userId]);
 
-  useEffect(() => { setWallet(undefined); load(); }, [load, refreshKey]);
+  // Changement de passager : on repart de zéro. Puis relecture régulière, car le conducteur ou un événement
+  // asynchrone (remboursement, annulation) peut modifier le solde à tout moment.
+  useEffect(() => {
+    setWallet(undefined);
+    load();
+    const t = setInterval(load, 8000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  // Une réservation a changé : lecture immédiate, puis une seconde fois le temps que Paiement traite l'événement
+  useEffect(() => {
+    load();
+    const t = setTimeout(load, 1500);
+    return () => clearTimeout(t);
+  }, [load, refreshKey]);
 
   useEffect(() => {
     const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
