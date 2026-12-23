@@ -21,7 +21,7 @@ public class WalletTransaction {
     private Payment payment;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private WalletTransactionType type;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -30,6 +30,9 @@ public class WalletTransaction {
     @Column(length = 500)
     private String description;
 
+    @Column(name = "reference_id", length = 120)
+    private String referenceId;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -37,11 +40,17 @@ public class WalletTransaction {
 
     public WalletTransaction(Wallet wallet, Payment payment, WalletTransactionType type,
                              BigDecimal amount, String description) {
+        this(wallet, payment, type, amount, description, null);
+    }
+
+    public WalletTransaction(Wallet wallet, Payment payment, WalletTransactionType type,
+                             BigDecimal amount, String description, String referenceId) {
         this.wallet = wallet;
         this.payment = payment;
         this.type = type;
         this.amount = amount;
         this.description = description;
+        this.referenceId = referenceId;
     }
 
     public UUID getId() { return id; }
@@ -50,5 +59,6 @@ public class WalletTransaction {
     public WalletTransactionType getType() { return type; }
     public BigDecimal getAmount() { return amount; }
     public String getDescription() { return description; }
+    public String getReferenceId() { return referenceId; }
     public Instant getCreatedAt() { return createdAt; }
 }
