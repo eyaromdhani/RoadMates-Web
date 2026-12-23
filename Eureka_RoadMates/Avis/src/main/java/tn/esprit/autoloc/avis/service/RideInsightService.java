@@ -20,6 +20,8 @@ import tn.esprit.autoloc.avis.repository.TrustScoreRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 
 @Slf4j
 @Service
@@ -32,6 +34,7 @@ public class RideInsightService {
     private final ReservationClient reservationClient;
     private final InterServiceCallExecutor interServiceCallExecutor;
     private final TrustScoreRepository trustScoreRepository;
+    private final ThreadPoolExecutor dashboardExecutor;
 
     @Value("${rides.excluded-statuses:CANCELLED,ANNULE}")
     private List<String> excludedStatuses;
@@ -66,9 +69,13 @@ public class RideInsightService {
                 "reservation", "GET /search/rides/find",
                 () -> reservationClient.findRides(departure, arrival, seats));
 
-        return found.stream()
+        List<CompletableFuture<Optional<RankedRideDto>>> futures = found.stream()
                 .limit(MAX_RESULTS)
-                .map(r -> toRanked(r, minScore))
+                .map(r -> CompletableFuture.supplyAsync(() -> toRanked(r, minScore), dashboardExecutor))
+                .toList();
+
+        return futures.stream()
+                .map(CompletableFuture::join)
                 .flatMap(Optional::stream)
                 .sorted(Comparator.comparing(RankedRideDto::getDriverScore,
                         Comparator.nullsLast(Comparator.reverseOrder())))

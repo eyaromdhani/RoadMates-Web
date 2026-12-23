@@ -87,8 +87,12 @@ public class TrustScoreService {
         double previousScore = existing == null ? 0.0 : existing.getScore();
         int count = reviews.size();
         double avg = calculateAverage(reviews, new Date());
+        double rawAvg = reviews.isEmpty()
+                ? 0.0
+                : reviews.stream().mapToInt(Review::getRating).average().orElse(0.0);
 
         ts.setReviewCount(count);
+        ts.setRawAverageRating(Math.round(rawAvg * 100.0) / 100.0);
         ts.setAverageRating(Math.round(avg * 100.0) / 100.0);
         ts.setScore(Math.round((avg / 5.0) * 100.0 * 100.0) / 100.0);
         ts.setUpdatedAt(new Date());

@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
 import tn.esprit.autoloc.avis.dto.ReviewRequestDto;
+import tn.esprit.autoloc.avis.dto.ReviewUpdateDto;
 import tn.esprit.autoloc.avis.entity.Review;
 import tn.esprit.autoloc.avis.service.ReviewService;
 
@@ -56,7 +57,7 @@ public class ReviewController {
     }
 
     @PutMapping("/{id}")
-    public Review update(@PathVariable String id, @Valid @RequestBody ReviewRequestDto review) {
+    public Review update(@PathVariable String id, @Valid @RequestBody ReviewUpdateDto review) {
         return reviewService.update(id, review.toEntity());
     }
 
