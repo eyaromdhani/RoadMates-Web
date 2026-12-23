@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.paiement.messaging.event;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,5 +12,5 @@ public record RewardRedeemedEvent(
         @NotBlank String userId,
         UUID rewardId,
         String rewardName,
-        int pointsSpent,
-        @NotNull @DecimalMin("0.01") BigDecimal creditAmountDT) { }
+        @JsonAlias("points") int pointsSpent,
+        @JsonAlias("amountDT") @NotNull @DecimalMin("0.01") BigDecimal creditAmountDT) { }

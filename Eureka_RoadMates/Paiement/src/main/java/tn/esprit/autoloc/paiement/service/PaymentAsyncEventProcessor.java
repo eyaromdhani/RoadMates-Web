@@ -94,6 +94,18 @@ public class PaymentAsyncEventProcessor {
             return;
         }
 
+        // Reservation a deja debite le passager : on rattache ce paiement, sans jamais debiter une 2e fois
+        if (event.paymentId() != null) {
+            linkExistingPayment(event, eventId);
+            return;
+        }
+
+        if (event.amount() == null) {
+            processedEvents.save(new ProcessedEvent(eventId, "BOOKING_CONFIRMED_SKIPPED",
+                    "No amount nor paymentId for booking #" + event.bookingId()));
+            return;
+        }
+
         BigDecimal amount = event.amount().setScale(2, RoundingMode.HALF_UP);
         String payerId = event.passengerId().trim();
         String driverId = event.driverId().trim();
@@ -334,7 +346,8 @@ public class PaymentAsyncEventProcessor {
     @Transactional
     public void processRewardRedeemed(RewardRedeemedEvent event) {
         String eventId = normalizeEventId(event.eventId(), "reward-redeemed-" + UUID.randomUUID());
-        if (processedEvents.existsById(eventId)) {
+        // "reward-redeem:" = deja credite par POST /wallets/me/redeem-reward
+        if (processedEvents.existsById(eventId) || processedEvents.existsById("reward-redeem:" + eventId)) {
             log.info("Evenement RewardRedeemed deja traite (idempotence) : {}", eventId);
             return;
         }
@@ -388,6 +401,24 @@ public class PaymentAsyncEventProcessor {
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    private void linkExistingPayment(BookingConfirmedEvent event, String eventId) {
+        Payment payment = payments.findByIdAndWalletOwnerIdForUpdate(event.paymentId(), event.passengerId().trim())
+                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
+                .orElse(null);
+        if (payment == null) {
+            processedEvents.save(new ProcessedEvent(eventId, "BOOKING_CONFIRMED_SKIPPED",
+                    "Payment " + event.paymentId() + " introuvable ou deja traite (booking #" + event.bookingId() + ")"));
+            return;
+        }
+        payment.holdForBooking(event.bookingId(), event.rideId());
+        processedEvents.save(new ProcessedEvent(eventId, "BOOKING_CONFIRMED_LINKED",
+                "Payment " + payment.getId() + " HELD for booking #" + event.bookingId()));
+        eventProducer.publishPaymentSucceeded(new PaymentOutcomeEvent(
+                UUID.randomUUID().toString(), payment.getId(), event.bookingId(), event.rideId(),
+                event.passengerId().trim(), payment.getRecipientId(), payment.getAmount(),
+                PaymentStatus.HELD.name(), "Existing payment held until ride completion", Instant.now()));
+    }
 
     private boolean hasBlockingSevereIncident(RideCompletedEvent event) {
         if (Boolean.TRUE.equals(event.hasActiveHighIncident())) {

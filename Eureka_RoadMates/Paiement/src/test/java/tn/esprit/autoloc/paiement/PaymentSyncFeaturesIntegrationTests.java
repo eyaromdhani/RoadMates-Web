@@ -141,7 +141,7 @@ class PaymentSyncFeaturesIntegrationTests {
         );
 
         when(reservationClient.getBooking(bookingId)).thenReturn(pendingBooking);
-        when(reservationClient.updateStatus(bookingId, "CONFIRMEE")).thenReturn(confirmedBooking);
+        when(reservationClient.confirmPaid(eq(bookingId), any(UUID.class), any(BigDecimal.class))).thenReturn(confirmedBooking);
         when(trajetsClient.getRide(rideId)).thenReturn(ride);
         when(fideliteClient.getAccountByUser(passengerId)).thenReturn(
                 new LoyaltyAccountDto(UUID.randomUUID(), passengerId, 400, "GOLD"));
@@ -180,7 +180,7 @@ class PaymentSyncFeaturesIntegrationTests {
         // SYNC 2 : Annulation tardive (8h avant depart -> 50% passager = 18.00 TND,
         //           50% retenu = 18.00 TND dont 10% commission = 1.80 TND et 16.20 TND conducteur)
         when(reservationClient.getBooking(bookingId)).thenReturn(confirmedBooking);
-        when(reservationClient.updateStatus(bookingId, "ANNULEE")).thenReturn(cancelledBooking);
+        when(reservationClient.cancelRefunded(eq(bookingId), any(BigDecimal.class))).thenReturn(cancelledBooking);
 
         JsonNode cancelRes = read(mvc.perform(post("/payments/bookings/{bookingId}/cancel-refund", bookingId)
                         .header("X-User-Id", passengerId)
@@ -259,7 +259,7 @@ class PaymentSyncFeaturesIntegrationTests {
         IndexTrajetDto indexRide = new IndexTrajetDto(rideId, 55L, "Ariana", "Sousse", departAt, 50.0, 2);
         when(reservationClient.getBooking(bookingId)).thenReturn(
                 new ReservationDto(bookingId, indexRide, passengerNum, 2, "EN_ATTENTE", LocalDateTime.now()));
-        when(reservationClient.updateStatus(bookingId, "CONFIRMEE")).thenReturn(
+        when(reservationClient.confirmPaid(eq(bookingId), any(UUID.class), any(BigDecimal.class))).thenReturn(
                 new ReservationDto(bookingId, indexRide, passengerNum, 2, "CONFIRMEE", LocalDateTime.now()));
         when(trajetsClient.getRide(rideId)).thenReturn(
                 new RideDto(rideId, driverId, "Ariana", "Sousse", departAt, 4, new BigDecimal("50.00"), "OPEN", List.of()));

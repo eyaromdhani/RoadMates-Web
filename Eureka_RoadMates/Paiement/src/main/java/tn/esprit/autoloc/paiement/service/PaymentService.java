@@ -88,7 +88,8 @@ public class PaymentService {
         if (payment.getStatus() == PaymentStatus.REFUNDED) {
             return payment;
         }
-        if (payment.getStatus() == PaymentStatus.RELEASED || payment.getStatus() == PaymentStatus.FAILED) {
+        if (payment.getStatus() == PaymentStatus.RELEASED || payment.getStatus() == PaymentStatus.FAILED
+                || payment.getStatus() == PaymentStatus.PARTIALLY_REFUNDED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Payment in status " + payment.getStatus() + " cannot be refunded directly");
         }

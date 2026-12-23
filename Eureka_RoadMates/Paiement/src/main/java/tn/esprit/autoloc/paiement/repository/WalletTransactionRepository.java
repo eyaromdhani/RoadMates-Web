@@ -8,10 +8,13 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface WalletTransactionRepository extends JpaRepository<WalletTransaction, UUID> {
     List<WalletTransaction> findByWalletOwnerIdOrderByCreatedAtDesc(String ownerId);
+    Optional<WalletTransaction> findFirstByWalletOwnerIdAndDescriptionContainingOrderByCreatedAtDesc(
+            String ownerId, String description);
     boolean existsByWalletOwnerId(String ownerId);
 
     @Query("select coalesce(sum(t.amount), 0) from WalletTransaction t " +

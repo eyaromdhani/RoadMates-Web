@@ -134,8 +134,8 @@ public class PaymentSyncOrchestrationService {
                     "Plafond mensuel de credit fidelite atteint (" + monthlyRewardCreditLimit + " TND / 30 jours)");
         }
 
-        // 4. Verrouiller / provisionner le portefeuille avant l'appel de debit de points
-        Wallet wallet = walletService.getOrCreateForUpdate(userId);
+        // 4. Provisionner le portefeuille SANS le verrouiller : Fidelite y depose le credit pendant l'appel suivant
+        walletService.ensureExists(userId);
 
         // 5. Declencher l'echange cote MS4 Fidelite (deduction atomique des points)
         PointTransactionDto redemptionTx = callService("Fidelite",
@@ -143,7 +143,8 @@ public class PaymentSyncOrchestrationService {
 
         UUID loyaltyEventId = redemptionTx.eventId() != null ? redemptionTx.eventId() : UUID.randomUUID();
         String idempotencyEventId = "reward-redeem:" + loyaltyEventId;
-        if (processedEvents.existsById(idempotencyEventId)) {
+        Wallet wallet = walletService.getOrCreateForUpdate(userId);
+        if (processedEvents.existsById(idempotencyEventId) || processedEvents.existsById(loyaltyEventId.toString())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Cette conversion de recompense a deja ete creditee (" + loyaltyEventId + ")");
         }
@@ -152,16 +153,21 @@ public class PaymentSyncOrchestrationService {
         BigDecimal actualCredit = redemptionTx.creditAmountDT() != null
                 ? redemptionTx.creditAmountDT().setScale(2, RoundingMode.HALF_UP)
                 : creditAmount;
-        wallet.setBalance(wallet.getBalance().add(actualCredit).setScale(2, RoundingMode.HALF_UP));
-
-        WalletTransaction tx = transactions.save(new WalletTransaction(
-                wallet,
-                null,
-                WalletTransactionType.REWARD_CREDIT,
-                actualCredit,
-                "Credit fidelite (" + reward.name() + ", " + reward.pointsCost() + " pts, niveau " + account.level() + ")",
-                "reward:" + rewardId
-        ));
+        // Fidelite a pu verser elle-meme le credit (POST /wallets/me/deposit, libelle "... [eventId]") : ne pas le doubler
+        WalletTransaction tx = transactions
+                .findFirstByWalletOwnerIdAndDescriptionContainingOrderByCreatedAtDesc(userId, "[" + loyaltyEventId + "]")
+                .orElse(null);
+        if (tx == null) {
+            wallet.setBalance(wallet.getBalance().add(actualCredit).setScale(2, RoundingMode.HALF_UP));
+            tx = transactions.save(new WalletTransaction(
+                    wallet,
+                    null,
+                    WalletTransactionType.REWARD_CREDIT,
+                    actualCredit,
+                    "Credit fidelite (" + reward.name() + ", " + reward.pointsCost() + " pts, niveau " + account.level() + ")",
+                    "reward:" + rewardId
+            ));
+        }
 
         processedEvents.save(new ProcessedEvent(
                 idempotencyEventId,
@@ -271,7 +277,7 @@ public class PaymentSyncOrchestrationService {
         String finalBookingStatus = booking.status();
         if (!"ANNULEE".equalsIgnoreCase(booking.status())) {
             ReservationDto cancelled = callService("Reservation",
-                    () -> reservationClient.updateStatus(bookingId, "ANNULEE"));
+                    () -> reservationClient.cancelRefunded(bookingId, outcome.passengerRefund()));
             finalBookingStatus = cancelled.status();
         }
 
@@ -329,12 +335,12 @@ public class PaymentSyncOrchestrationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Impossible de payer une reservation au statut " + booking.status());
         }
-        if (booking.ride() == null || booking.ride().id() == null || booking.seats() <= 0) {
+        if (booking.ride() == null || booking.ride().officialRideId() == null || booking.seats() <= 0) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Donnees de reservation invalides (trajet ou nombre de places manquant)");
         }
 
-        Long rideId = booking.ride().id();
+        Long rideId = booking.ride().officialRideId();
         int seats = booking.seats();
 
         // 2. MS1 Trajets : verifier le statut officiel du trajet et calculer le tarif autoritaire (avec arret optionnel)
@@ -412,7 +418,7 @@ public class PaymentSyncOrchestrationService {
         String bookingStatus = booking.status();
         if (!"CONFIRMEE".equalsIgnoreCase(booking.status())) {
             ReservationDto confirmed = callService("Reservation",
-                    () -> reservationClient.updateStatus(bookingId, "CONFIRMEE"));
+                    () -> reservationClient.confirmPaid(bookingId, payment.getId(), finalAmount));
             bookingStatus = confirmed.status();
         }
 

@@ -134,6 +134,14 @@ public class Payment {
         this.updatedAt = Instant.now();
     }
 
+    /** Paiement direct (POST /payments) rattache a sa reservation : fonds bloques jusqu'a la fin du trajet. */
+    public void holdForBooking(Long bookingId, Long rideId) {
+        this.bookingId = bookingId;
+        this.rideId = rideId;
+        this.status = PaymentStatus.HELD;
+        this.updatedAt = Instant.now();
+    }
+
     public void markReleased(BigDecimal platformFee, BigDecimal netDriverAmount) {
         this.status = PaymentStatus.RELEASED;
         this.platformFee = platformFee;

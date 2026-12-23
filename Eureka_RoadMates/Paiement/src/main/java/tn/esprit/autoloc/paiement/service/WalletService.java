@@ -97,4 +97,10 @@ public class WalletService {
         }
         wallets.delete(wallet);
     }
+
+    /** Cree le portefeuille dans sa propre transaction : visible par les autres services, aucun verrou conserve. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void ensureExists(String ownerId) {
+        getOrCreateForUpdate(ownerId);
+    }
 }

@@ -11,4 +11,15 @@ public record IndexTrajetDto(
         String arrival,
         LocalDateTime departAt,
         double price,
-        int seatsLeft) { }
+        int seatsLeft,
+        Long trajetId) {   // identifiant du trajet dans MS1 Trajets (id = cle interne de Reservation)
+
+    public IndexTrajetDto(Long id, Long driverId, String departure, String arrival,
+                          LocalDateTime departAt, double price, int seatsLeft) {
+        this(id, driverId, departure, arrival, departAt, price, seatsLeft, null);
+    }
+
+    public Long officialRideId() {
+        return trajetId != null ? trajetId : id;
+    }
+}
