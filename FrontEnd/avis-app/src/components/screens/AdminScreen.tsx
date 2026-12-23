@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { reviewRightsService } from '../../services/reviewRightsService';
 import { reviewsService } from '../../services/reviewsService';
+import { ridesService } from '../../services/ridesService';
 import { computeTrustLevel, trustScoreService } from '../../services/trustScoreService';
 import type {
   MaintenanceResult,
   Review,
   ReviewRight,
+  RideReminderSummary,
+  RideReviewClosure,
   RightStatus,
   TrustScore,
 } from '../../types/avis';
@@ -39,6 +42,15 @@ export default function AdminScreen({
   // (b) Maintenance
   const [runningMaint, setRunningMaint] = useState(false);
   const [maintResult, setMaintResult] = useState<MaintenanceResult | null>(null);
+
+  // F3 : Clôture d'un trajet + F4 : Relance des avis en attente
+  const [closureRideId, setClosureRideId] = useState('');
+  const [closingRide, setClosingRide] = useState(false);
+  const [closureResult, setClosureResult] = useState<RideReviewClosure | null>(null);
+
+  const [remindRideId, setRemindRideId] = useState('');
+  const [remindingRide, setRemindingRide] = useState(false);
+  const [remindResult, setRemindResult] = useState<RideReminderSummary | null>(null);
 
   // (c) Tous les droits + filtre
   const [statusFilter, setStatusFilter] = useState<'ALL' | RightStatus>('ALL');
@@ -125,6 +137,40 @@ export default function AdminScreen({
       notify(err instanceof Error ? err.message : 'Échec de la maintenance', 'red');
     } finally {
       setRunningMaint(false);
+    }
+  };
+
+  const handleCloseRideReviews = async (e: FormEvent) => {
+    e.preventDefault();
+    const id = closureRideId.trim();
+    if (!id) return;
+    setClosingRide(true);
+    try {
+      const res = await ridesService.closeReviews(id);
+      setClosureResult(res);
+      notify(`${res.rightsCreated} droit(s) créé(s), ${res.notificationsSent} notification(s) envoyée(s).`, 'green');
+      await loadRights(statusFilter);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Impossible de clôturer ce trajet', 'red');
+    } finally {
+      setClosingRide(false);
+    }
+  };
+
+  const handleRemindPendingRide = async (e: FormEvent) => {
+    e.preventDefault();
+    const id = remindRideId.trim();
+    if (!id) return;
+    setRemindingRide(true);
+    try {
+      const res = await ridesService.remindPending(id);
+      setRemindResult(res);
+      notify(`${res.remindedCount} relance(s) envoyée(s), ${res.cancelledRights} droit(s) annulé(s).`, 'green');
+      await loadRights(statusFilter);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Impossible de relancer les avis', 'red');
+    } finally {
+      setRemindingRide(false);
     }
   };
 
@@ -287,6 +333,67 @@ export default function AdminScreen({
                     {k} : {v}
                   </span>
                 ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card stack">
+            <h3 style={{ margin: 0 }}>F3 · Clôturer les avis d'un trajet terminé</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              Vérifie le trajet (Trajets), récupère les passagers (Réservation), crée tous les droits et notifie chaque participant (Notification).
+            </p>
+            <form onSubmit={handleCloseRideReviews} className="form-row">
+              <div className="form-group">
+                <label htmlFor="admin-close-ride-id">Identifiant du trajet (rideId)</label>
+                <input
+                  id="admin-close-ride-id"
+                  className="input"
+                  value={closureRideId}
+                  onChange={(e) => setClosureRideId(e.target.value)}
+                  placeholder="Ex. 1, 2, 3…"
+                  required
+                />
+              </div>
+              <button type="submit" className="primary" disabled={closingRide || !closureRideId.trim()}>
+                {closingRide && <i className="ti ti-loader-2 spin" />}
+                Clôturer & notifier
+              </button>
+            </form>
+            {closureResult && (
+              <div className="row-gap" style={{ background: 'var(--bg)', padding: 10, borderRadius: 8 }}>
+                <span className="badge green">Droits créés : {closureResult.rightsCreated}</span>
+                <span className="badge blue">Notifications : {closureResult.notificationsSent}</span>
+              </div>
+            )}
+          </section>
+
+          <section className="card stack">
+            <h3 style={{ margin: 0 }}>F4 · Relancer les avis en attente d'un trajet</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              Synchronise avec Réservation (annule si besoin), puis envoie une relance ciblée via Notification.
+            </p>
+            <form onSubmit={handleRemindPendingRide} className="form-row">
+              <div className="form-group">
+                <label htmlFor="admin-remind-ride-id">Identifiant du trajet (rideId)</label>
+                <input
+                  id="admin-remind-ride-id"
+                  className="input"
+                  value={remindRideId}
+                  onChange={(e) => setRemindRideId(e.target.value)}
+                  placeholder="Ex. 1, 2, 3…"
+                  required
+                />
+              </div>
+              <button type="submit" className="secondary" disabled={remindingRide || !remindRideId.trim()}>
+                {remindingRide && <i className="ti ti-loader-2 spin" />}
+                Relancer les participants
+              </button>
+            </form>
+            {remindResult && (
+              <div className="row-gap" style={{ background: 'var(--bg)', padding: 10, borderRadius: 8 }}>
+                <span className="badge violet">Vérifiés : {remindResult.pendingChecked}</span>
+                <span className="badge green">Relancés : {remindResult.remindedCount}</span>
+                <span className="badge red">Annulés : {remindResult.cancelledRights}</span>
               </div>
             )}
           </section>

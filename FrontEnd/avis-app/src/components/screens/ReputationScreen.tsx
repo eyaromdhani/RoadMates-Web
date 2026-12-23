@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { dashboardService } from '../../services/dashboardService';
 import { reviewsService } from '../../services/reviewsService';
 import { computeTrustLevel, trustScoreService } from '../../services/trustScoreService';
@@ -9,12 +9,23 @@ import { StarDisplay } from '../shared/StarRating';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function ReputationScreen({ userId }: { userId: string }) {
+export default function ReputationScreen({
+  userId,
+  notify,
+}: {
+  userId: string;
+  notify: (text: string, tone?: 'green' | 'red' | 'amber') => void;
+}) {
   const [score, setScore] = useState<TrustScore | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // F2 : contestation d'un avis reçu
+  const [reportingReview, setReportingReview] = useState<Review | null>(null);
+  const [reportReason, setReportReason] = useState('');
+  const [reportingBusy, setReportingBusy] = useState(false);
 
   const loadProfile = useCallback(async () => {
     const trimmed = userId.trim();
@@ -69,6 +80,23 @@ export default function ReputationScreen({ userId }: { userId: string }) {
   })();
 
   const flaggedCount = dashboard ? dashboard.rides.filter((r) => r.flagged).length : 0;
+
+  const handleReportSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!reportingReview || !reportReason.trim()) return;
+    setReportingBusy(true);
+    try {
+      await reviewsService.report(reportingReview.id, userId.trim(), reportReason.trim());
+      notify('Avis contesté : il est exclu du score et l’auteur a été notifié.', 'green');
+      setReportingReview(null);
+      setReportReason('');
+      await loadProfile();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Impossible de contester cet avis', 'red');
+    } finally {
+      setReportingBusy(false);
+    }
+  };
 
   return (
     <div className="stack">
@@ -248,7 +276,14 @@ export default function ReputationScreen({ userId }: { userId: string }) {
           {reviews.map((rev) => (
             <article key={rev.id} className="card stack">
               <div className="row-between">
-                <StarDisplay value={rev.rating} />
+                <div className="row-gap">
+                  <StarDisplay value={rev.rating} />
+                  {rev.reported && (
+                    <span className="badge amber">
+                      <i className="ti ti-flag" /> Contesté
+                    </span>
+                  )}
+                </div>
                 <span className="muted">{formatDateTime(rev.createdAt)}</span>
               </div>
               <div className="muted" style={{ fontSize: 13 }}>
@@ -257,8 +292,77 @@ export default function ReputationScreen({ userId }: { userId: string }) {
               <p style={{ margin: 0, fontSize: 14 }}>
                 {rev.comment ? rev.comment : <em className="muted">Aucun commentaire laissé</em>}
               </p>
+              {rev.reported && rev.reportReason && (
+                <div className="muted" style={{ fontSize: 12 }}>
+                  Motif : {rev.reportReason}
+                </div>
+              )}
+              {!rev.reported && (
+                <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+                  <button
+                    type="button"
+                    className="ghost sm"
+                    onClick={() => {
+                      setReportingReview(rev);
+                      setReportReason('');
+                    }}
+                  >
+                    <i className="ti ti-flag" /> Contester cet avis
+                  </button>
+                </div>
+              )}
             </article>
           ))}
+        </div>
+      )}
+
+      {reportingReview && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+          <div className="modal">
+            <div className="modal-head">
+              <h2 id="report-modal-title">Contester cet avis</h2>
+              <button
+                type="button"
+                className="ghost sm"
+                onClick={() => setReportingReview(null)}
+                disabled={reportingBusy}
+                aria-label="Fermer"
+              >
+                <i className="ti ti-x" />
+              </button>
+            </div>
+            <form onSubmit={handleReportSubmit} className="stack">
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                L'avis sera temporairement exclu de votre score de confiance et son auteur recevra une notification.
+              </p>
+              <div className="form-group">
+                <label htmlFor="report-reason">Motif de contestation *</label>
+                <textarea
+                  id="report-reason"
+                  className="textarea"
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  placeholder="Ex. Commentaire abusif, erreur de trajet…"
+                  required
+                  disabled={reportingBusy}
+                />
+              </div>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setReportingReview(null)}
+                  disabled={reportingBusy}
+                >
+                  Annuler
+                </button>
+                <button type="submit" className="primary" disabled={reportingBusy || !reportReason.trim()}>
+                  {reportingBusy && <i className="ti ti-loader-2 spin" />}
+                  Envoyer la contestation
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

@@ -10,6 +10,9 @@ export interface Review {
   rating: number;
   comment: string | null;
   createdAt: string;
+  reported?: boolean;
+  reportReason?: string | null;
+  reportedAt?: string | null;
 }
 
 export interface ReviewRequest {
@@ -117,3 +120,30 @@ export interface DriverDashboard {
 }
 
 export type MaintenanceResult = Record<string, number>;
+
+export interface RideReviewClosure {
+  rideId: string;
+  rideStatus: string;
+  rightsCreated: number;
+  notificationsSent: number;
+  rights: ReviewRight[];
+}
+
+export interface RideReminderSummary {
+  rideId: string;
+  pendingChecked: number;
+  cancelledRights: number;
+  remindedCount: number;
+  failedNotifications: number;
+}
+
+export interface UserNotification {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  content?: string;
+  refId?: string;
+  read: boolean;
+  createdAt: string;
+}

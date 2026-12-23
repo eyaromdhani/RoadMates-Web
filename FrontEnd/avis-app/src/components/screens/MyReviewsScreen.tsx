@@ -2,51 +2,69 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../../services/http';
 import { reviewRightsService } from '../../services/reviewRightsService';
 import { reviewsService } from '../../services/reviewsService';
-import type { ReviewRight } from '../../types/avis';
+import type { Review, ReviewRight } from '../../types/avis';
 import { formatDateTime, formatRemainingTime, formatUserName } from '../../utils/format';
 import { StatusBadge } from '../shared/Badges';
-import { StarRatingInput } from '../shared/StarRating';
+import ConfirmModal from '../shared/ConfirmModal';
+import { StarDisplay, StarRatingInput } from '../shared/StarRating';
 
-interface ReviewRightsScreenProps {
+interface MyReviewsScreenProps {
   userId: string;
   notify: (text: string, tone?: 'green' | 'red' | 'amber') => void;
-  onReviewSubmitted: () => void;
+  onReviewsChanged: () => void;
 }
 
-export default function ReviewRightsScreen({
+export default function MyReviewsScreen({
   userId,
   notify,
-  onReviewSubmitted,
-}: ReviewRightsScreenProps) {
+  onReviewsChanged,
+}: MyReviewsScreenProps) {
   const [rights, setRights] = useState<ReviewRight[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // État du formulaire d'avis (Écran 2)
+  // Formulaire de dépôt d'avis
   const [selectedRight, setSelectedRight] = useState<ReviewRight | null>(null);
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const loadRights = useCallback(async () => {
-    if (!userId.trim()) return;
+  // Modification d'un avis publié
+  const [editing, setEditing] = useState<Review | null>(null);
+  const [editRating, setEditRating] = useState(5);
+  const [editComment, setEditComment] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Suppression d'un avis publié
+  const [deleting, setDeleting] = useState<Review | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    const trimmed = userId.trim();
+    if (!trimmed) return;
     setLoading(true);
     setError(null);
     try {
-      const list = await reviewRightsService.getByReviewer(userId.trim());
-      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setRights(list);
+      const [rightsList, reviewsList] = await Promise.all([
+        reviewRightsService.getByReviewer(trimmed),
+        reviewsService.getByReviewer(trimmed),
+      ]);
+      rightsList.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      reviewsList.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setRights(rightsList);
+      setReviews(reviewsList);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors du chargement des droits');
+      setError(err instanceof Error ? err.message : 'Erreur lors du chargement de vos avis');
     } finally {
       setLoading(false);
     }
   }, [userId]);
 
   useEffect(() => {
-    loadRights();
-  }, [loadRights]);
+    loadAll();
+  }, [loadAll]);
 
   const openReviewForm = (right: ReviewRight) => {
     setSelectedRight(right);
@@ -80,8 +98,8 @@ export default function ReviewRightsScreen({
       });
       notify('Avis publié avec succès ! Le score de confiance a été mis à jour.', 'green');
       setSelectedRight(null);
-      await loadRights();
-      onReviewSubmitted();
+      await loadAll();
+      onReviewsChanged();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 403) {
@@ -101,24 +119,66 @@ export default function ReviewRightsScreen({
     }
   };
 
+  const startEdit = (review: Review) => {
+    setEditing(review);
+    setEditRating(review.rating);
+    setEditComment(review.comment ?? '');
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await reviewsService.update(editing.id, {
+        rating: editRating,
+        comment: editComment.trim() || undefined,
+      });
+      notify('Avis modifié avec succès.', 'green');
+      setEditing(null);
+      await loadAll();
+      onReviewsChanged();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Impossible de modifier cet avis', 'red');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleting) return;
+    setDeletingBusy(true);
+    try {
+      await reviewsService.remove(deleting.id);
+      notify('Avis supprimé et score recalculé.', 'green');
+      setDeleting(null);
+      await loadAll();
+      onReviewsChanged();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Impossible de supprimer cet avis', 'red');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
   if (!userId.trim()) {
     return (
       <div className="empty">
         <i className="ti ti-user-question" />
-        <h3>Identifiant utilisateur requis</h3>
-        <p>Saisissez un identifiant utilisateur dans la barre supérieure pour consulter ses droits d'avis.</p>
+        <h3>Utilisateur requis</h3>
+        <p>Sélectionnez un utilisateur dans la barre supérieure pour consulter ses avis.</p>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="stack">
       <div className="row-between">
         <div>
-          <h2 className="section-title" style={{ marginTop: 0 }}>Mes droits d'avis</h2>
+          <h2 className="section-title" style={{ marginTop: 0 }}>À évaluer ({rights.length})</h2>
           <p className="muted">Seuls les droits au statut « En attente » permettent de déposer un avis.</p>
         </div>
-        <button type="button" className="ghost sm" onClick={loadRights} disabled={loading}>
+        <button type="button" className="ghost sm" onClick={loadAll} disabled={loading}>
           <i className={`ti ti-refresh ${loading ? 'spin' : ''}`} /> Actualiser
         </button>
       </div>
@@ -130,16 +190,16 @@ export default function ReviewRightsScreen({
         </div>
       )}
 
-      {loading && rights.length === 0 ? (
+      {loading && rights.length === 0 && reviews.length === 0 ? (
         <div className="loading-box">
           <i className="ti ti-loader-2 spin" />
-          <p>Chargement de vos droits d'avis…</p>
+          <p>Chargement de vos droits et avis…</p>
         </div>
       ) : rights.length === 0 && !error ? (
         <div className="empty">
           <i className="ti ti-ticket-off" />
           <h3>Aucun droit d'avis pour cet utilisateur</h3>
-          <p>Les droits d'avis sont générés automatiquement à la fin d'une réservation terminée.</p>
+          <p>Les droits d'avis sont générés à la fin d'un trajet ou d'une réservation terminée.</p>
         </div>
       ) : (
         <div className="grid">
@@ -177,6 +237,45 @@ export default function ReviewRightsScreen({
               </article>
             );
           })}
+        </div>
+      )}
+
+      <h2 className="section-title">Mes avis publiés ({reviews.length})</h2>
+
+      {reviews.length === 0 && !loading ? (
+        <div className="empty">
+          <i className="ti ti-message-off" />
+          <h3>Aucun avis publié</h3>
+          <p>Utilisez un droit d'avis en attente ci-dessus pour évaluer un trajet terminé.</p>
+        </div>
+      ) : (
+        <div className="grid">
+          {reviews.map((rev) => (
+            <article key={rev.id} className="card stack">
+              <div className="row-between">
+                <StarDisplay value={rev.rating} />
+                <span className="muted">{formatDateTime(rev.createdAt)}</span>
+              </div>
+
+              <div style={{ fontSize: 14 }}>
+                <div className="muted">
+                  Pour <strong>{formatUserName(rev.revieweeId)}</strong>
+                </div>
+                <p style={{ margin: '10px 0 0' }}>
+                  {rev.comment ? rev.comment : <em className="muted">Aucun commentaire</em>}
+                </p>
+              </div>
+
+              <div className="row-gap" style={{ marginTop: 'auto', paddingTop: 8 }}>
+                <button type="button" className="ghost sm" onClick={() => startEdit(rev)}>
+                  <i className="ti ti-edit" /> Modifier
+                </button>
+                <button type="button" className="danger sm" onClick={() => setDeleting(rev)}>
+                  <i className="ti ti-trash" /> Supprimer
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 
@@ -245,6 +344,61 @@ export default function ReviewRightsScreen({
           </div>
         </div>
       )}
+
+      {editing && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-review-title">
+          <div className="modal">
+            <div className="modal-head">
+              <h2 id="edit-review-title">Modifier mon avis</h2>
+              <button
+                type="button"
+                className="ghost sm"
+                onClick={() => setEditing(null)}
+                disabled={saving}
+                aria-label="Fermer"
+              >
+                <i className="ti ti-x" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="stack">
+              <div className="form-group">
+                <label>Nouvelle note *</label>
+                <StarRatingInput value={editRating} onChange={setEditRating} disabled={saving} />
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-comment">Commentaire</label>
+                <textarea
+                  id="edit-comment"
+                  className="textarea"
+                  value={editComment}
+                  onChange={(e) => setEditComment(e.target.value)}
+                  maxLength={500}
+                  disabled={saving}
+                />
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="ghost" onClick={() => setEditing(null)} disabled={saving}>
+                  Annuler
+                </button>
+                <button type="submit" className="primary" disabled={saving}>
+                  {saving && <i className="ti ti-loader-2 spin" />}
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(deleting)}
+        title="Supprimer cet avis ?"
+        message="Cette action est définitive et recalculera automatiquement le score de confiance de l'utilisateur évalué."
+        confirmLabel="Supprimer"
+        busy={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 }

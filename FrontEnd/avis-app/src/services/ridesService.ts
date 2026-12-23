@@ -1,5 +1,10 @@
 import { request } from './http';
-import type { RankedRide, RideReliability } from '../types/avis';
+import type {
+  RankedRide,
+  RideReliability,
+  RideReminderSummary,
+  RideReviewClosure,
+} from '../types/avis';
 
 export interface SearchRankedRidesParams {
   departure: string;
@@ -21,4 +26,10 @@ export const ridesService = {
         minScore: params.minScore,
       },
     }),
+
+  closeReviews: (rideId: string) =>
+    request<RideReviewClosure>('POST', `/rides/${encodeURIComponent(rideId)}/close-reviews`),
+
+  remindPending: (rideId: string) =>
+    request<RideReminderSummary>('POST', `/rides/${encodeURIComponent(rideId)}/remind-pending-reviews`),
 };

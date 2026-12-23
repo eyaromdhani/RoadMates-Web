@@ -71,7 +71,9 @@ public class TrustScoreService {
     }
 
     private TrustScore recalculate(String userId, boolean publishOnlyIfChanged) {
-        List<Review> reviews = reviewRepository.findByRevieweeId(userId);
+        List<Review> reviews = reviewRepository.findByRevieweeId(userId).stream()
+                .filter(review -> !review.isReported())
+                .toList();
 
         TrustScore existing = trustScoreRepository.findById(userId).orElse(null);
         TrustScore ts;

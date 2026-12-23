@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminScreen from './components/screens/AdminScreen';
-import GivenReviewsScreen from './components/screens/GivenReviewsScreen';
+import MyReviewsScreen from './components/screens/MyReviewsScreen';
 import RankedSearchScreen from './components/screens/RankedSearchScreen';
 import ReputationScreen from './components/screens/ReputationScreen';
-import ReviewRightsScreen from './components/screens/ReviewRightsScreen';
+import NotificationBell from './components/shared/NotificationBell';
 import Toasts, { type ToastItem } from './components/shared/Toasts';
 import { USER_PROFILES } from './utils/format';
 
-type TabId = 'rights' | 'given' | 'reputation' | 'search' | 'admin';
+type TabId = 'reviews' | 'reputation' | 'search' | 'admin';
 
 const HERO: Record<TabId, [string, string]> = {
-  rights: ['Mes droits d’avis', 'Consultez vos droits en attente et évaluez vos trajets terminés.'],
-  given: ['Mes avis donnés', 'Modifiez vos notes et commentaires ou supprimez un avis publié.'],
+  reviews: ['Mes avis', 'Déposez vos avis en attente et gérez vos avis publiés.'],
   reputation: ['Réputation & Activité', 'Votre score de confiance, les avis reçus et le suivi de vos trajets publiés.'],
   search: ['Recherche classée par réputation', 'Trouvez des trajets triés selon la fiabilité du conducteur et consultez leur fiche fiabilité.'],
   admin: ['Administration & Démonstration', 'Outils techniques séparés de l’espace utilisateur (génération de droits, maintenance, inspection rideId, supervision).'],
@@ -20,7 +19,7 @@ const HERO: Record<TabId, [string, string]> = {
 const STORAGE_KEY = 'roadmates_avis_user_id';
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>('rights');
+  const [tab, setTab] = useState<TabId>('reviews');
   const [userId, setUserId] = useState<string>(() => localStorage.getItem(STORAGE_KEY) || '1');
   const [customMode, setCustomMode] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -51,11 +50,8 @@ export default function App() {
         </div>
 
         <nav className="tabs" aria-label="Navigation principale">
-          <button type="button" className={tab === 'rights' ? 'on' : ''} onClick={() => setTab('rights')}>
-            <i className="ti ti-ticket" /> Droits d'avis
-          </button>
-          <button type="button" className={tab === 'given' ? 'on' : ''} onClick={() => setTab('given')}>
-            <i className="ti ti-message-check" /> Avis donnés
+          <button type="button" className={tab === 'reviews' ? 'on' : ''} onClick={() => setTab('reviews')}>
+            <i className="ti ti-star" /> Mes avis
           </button>
           <button type="button" className={tab === 'reputation' ? 'on' : ''} onClick={() => setTab('reputation')}>
             <i className="ti ti-award" /> Réputation & Activité
@@ -118,6 +114,7 @@ export default function App() {
               </>
             )}
           </div>
+          <NotificationBell userId={userId} />
         </div>
       </header>
 
@@ -129,15 +126,14 @@ export default function App() {
       </section>
 
       <main className="content">
-        {tab === 'rights' && (
-          <ReviewRightsScreen
+        {tab === 'reviews' && (
+          <MyReviewsScreen
             userId={userId}
             notify={notify}
-            onReviewSubmitted={() => setRefreshTick((t) => t + 1)}
+            onReviewsChanged={() => setRefreshTick((t) => t + 1)}
           />
         )}
-        {tab === 'given' && <GivenReviewsScreen key={refreshTick} userId={userId} notify={notify} />}
-        {tab === 'reputation' && <ReputationScreen key={refreshTick} userId={userId} />}
+        {tab === 'reputation' && <ReputationScreen key={refreshTick} userId={userId} notify={notify} />}
         {tab === 'search' && <RankedSearchScreen />}
         {tab === 'admin' && <AdminScreen notify={notify} />}
       </main>

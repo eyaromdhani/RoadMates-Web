@@ -25,6 +25,12 @@ export const reviewsService = {
   update: (id: string, payload: ReviewUpdateRequest) =>
     request<Review>('PUT', `${BASE}/${encodeURIComponent(id)}`, { body: payload }),
 
+  report: (id: string, userId: string, reason: string) =>
+    request<Review>('POST', `${BASE}/${encodeURIComponent(id)}/report`, {
+      userId,
+      body: { reason },
+    }),
+
   remove: (id: string) =>
     request<void>('DELETE', `${BASE}/${encodeURIComponent(id)}`),
 };

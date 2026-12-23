@@ -8,9 +8,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
+import tn.esprit.autoloc.avis.dto.ReviewReportDto;
 import tn.esprit.autoloc.avis.dto.ReviewRequestDto;
 import tn.esprit.autoloc.avis.dto.ReviewUpdateDto;
 import tn.esprit.autoloc.avis.entity.Review;
+import tn.esprit.autoloc.avis.service.ReviewModerationService;
 import tn.esprit.autoloc.avis.service.ReviewService;
 
 import java.util.List;
@@ -22,6 +24,7 @@ import java.util.List;
 public class ReviewController {
 
     private final ReviewService reviewService;
+    private final ReviewModerationService moderationService;
 
     @PostMapping
     public ResponseEntity<Review> create(@Valid @RequestBody ReviewRequestDto review) {
@@ -59,6 +62,13 @@ public class ReviewController {
     @PutMapping("/{id}")
     public Review update(@PathVariable String id, @Valid @RequestBody ReviewUpdateDto review) {
         return reviewService.update(id, review.toEntity());
+    }
+
+    @PostMapping("/{id}/report")
+    public Review report(@PathVariable String id,
+                         @RequestHeader(value = "X-User-Id", required = false) String userId,
+                         @Valid @RequestBody ReviewReportDto body) {
+        return moderationService.report(id, userId, body.getReason());
     }
 
     @DeleteMapping("/{id}")

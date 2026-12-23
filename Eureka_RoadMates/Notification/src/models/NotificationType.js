@@ -11,5 +11,8 @@ module.exports = Object.freeze([
     'PAYMENT_SUCCEEDED',
     'PAYMENT_FAILED',
     'INCIDENT_REPORTED',
-    'SOS_TRIGGERED'
+    'SOS_TRIGGERED',
+    'REVIEW_AVAILABLE',
+    'REVIEW_REPORTED',
+    'REVIEW_REMINDER'
 ]);

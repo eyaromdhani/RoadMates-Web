@@ -35,4 +35,8 @@ public class Review {
 
     private String comment;
     private Date createdAt;
+
+    private boolean reported;
+    private String reportReason;
+    private Date reportedAt;
 }
