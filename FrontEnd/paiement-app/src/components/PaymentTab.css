@@ -10,7 +10,7 @@
   grid-template-columns: 44% minmax(0, 1fr);
   gap: 14px 32px;
 }
-.wallet-body p { margin: 0 0 12px; }
+.payment-tab .wallet-body p { margin: 0 0 12px; }
 .payment-tab .balance {
   grid-area: 1 / 1 / 4 / 2;
   display: flex;
@@ -27,23 +27,26 @@
 .payment-tab .balance small, .payment-tab .balance span { font-size: 14px; color: #e3f5f1; }
 .payment-tab .balance b { font-size: 36px; margin: 2px 0 16px; }
 .payment-tab .balance i { margin-right: 4px; }
-.payment-tab .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.payment-tab .quick button { padding: 8px; color: var(--brand); }
+.payment-tab .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.payment-tab .quick button {
+  padding: 8px; color: var(--brand); font-weight: 600;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+}
 .payment-tab .quick button:hover, .payment-tab .quick [aria-pressed="true"] {
   background: var(--brand-soft);
   border-color: var(--brand);
 }
-.custom { display: flex; gap: 8px; }
-.custom input { flex: 1; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; }
-.wallet-body .field-error, .wallet-body .success { grid-column: -2 / -1; margin: 0; font-size: 14px; }
-.field-error { color: var(--red); }
-.success { color: var(--green); }
+.payment-tab .custom { display: flex; gap: 8px; }
+.payment-tab .custom input { flex: 1; min-width: 0; height: auto; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; }
+.payment-tab .wallet-body .field-error, .payment-tab .wallet-body .success { grid-column: -2 / -1; margin: 0; font-size: 14px; }
+.payment-tab .field-error { color: var(--red); }
+.payment-tab .success { color: var(--green); }
 
 .payment-history { margin-top: 20px; }
 .payment-history .history-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
-.filters button { padding: 6px 14px; color: var(--ink-2); font-weight: 400; border-radius: 999px; }
-.filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.payment-history .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 14px; }
+.payment-history .filters button { padding: 6px 14px; color: var(--ink-2); font-weight: 400; border-radius: 999px; }
+.payment-history .filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .payment-history ul { list-style: none; margin: 0; padding: 0; }
 .payment-history li {
   display: grid;

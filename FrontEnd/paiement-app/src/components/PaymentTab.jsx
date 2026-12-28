@@ -28,6 +28,7 @@ function useResource(fetchData, userId, refreshKey) {
   const [result, setResult] = useState({});
 
   useEffect(() => {
+    if (!fetchData) return;
     const controller = new AbortController();
     const { signal } = controller;
     let timer;
@@ -47,15 +48,16 @@ function useResource(fetchData, userId, refreshKey) {
   return { ...result, setData: (data) => setResult({ data }) };
 }
 
-export default function PaymentTab({ userId, refreshKey, refresh }) {
+export default function PaymentTab({ userId, refreshKey, refresh, bookings }) {
   const [filter, setFilter] = useState('Toutes');
   const wallet = useResource(api.wallet, userId, refreshKey);
   const { data: items, error } = useResource(api.transactions, userId, refreshKey);
-  const { data: bookings = [] } = useResource(api.bookings, userId, refreshKey);
+  // Dans l'onglet Réservation, la liste est déjà actualisée par l'application hôte.
+  const { data: ownBookings = [] } = useResource(bookings ? null : api.bookings, userId, refreshKey);
 
   // Un remboursement peut référencer le paiement ou la réservation directement.
   const byReference = new Map();
-  for (const b of bookings) {
+  for (const b of bookings ?? ownBookings) {
     if (b.passengerId !== userId) continue;
     byReference.set(`booking:${b.id}`, b);
     if (b.paymentId) byReference.set(`payment:${b.paymentId}`, b);

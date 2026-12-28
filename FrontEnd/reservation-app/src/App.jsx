@@ -5,12 +5,19 @@ import MyBookings from './components/MyBookings.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import Toasts from './components/Toasts.jsx';
 import Wallet from './components/Wallet.jsx';
+import PaymentTab from '../../paiement-app/src/components/PaymentTab.jsx';
 
 const PASSENGERS = [1, 2, 3, 4, 5];
+const HERO = {
+  rides: ['Où allez-vous aujourd’hui ?', 'Trouvez un trajet, réservez votre place en un clic et confirmez avant la fin du blocage.'],
+  bookings: ['Vos réservations', 'Suivez chaque réservation en temps réel : paiement, liste d’attente, annulation et fin du trajet.'],
+  payment: ['Mon portefeuille', 'Rechargez votre solde et suivez les paiements et remboursements de vos trajets.'],
+};
 
 export default function App() {
   const [tab, setTab] = useState('rides');
   const [passengerId, setPassengerId] = useState(1);
+  const [paymentRevision, setPaymentRevision] = useState(0);
   const [bookings, setBookings] = useState([]);
   const [bookingsError, setBookingsError] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -43,6 +50,7 @@ export default function App() {
   const walletKey = bookings.map((b) => `${b.id}:${b.status}:${b.amountPaid ?? 0}:${b.amountRefunded ?? 0}`).join('|');
 
   const active = bookings.filter((b) => ['EN_ATTENTE', 'CONFIRMEE', 'LISTE_ATTENTE'].includes(b.status)).length;
+  const [title, subtitle] = HERO[tab];
 
   return (
     <div className="app">
@@ -59,6 +67,10 @@ export default function App() {
             <i className="ti ti-ticket" /> Mes réservations
             {active > 0 && <span className="count">{active}</span>}
           </button>
+          <button className={tab === 'payment' ? 'on' : ''} aria-current={tab === 'payment' ? 'page' : undefined}
+            onClick={() => { setTab('payment'); window.scrollTo(0, 0); }}>
+            <i className="ti ti-wallet" aria-hidden="true" /> Paiement
+          </button>
         </nav>
         <div className="right">
           <label className="who">
@@ -67,34 +79,40 @@ export default function App() {
               {PASSENGERS.map((p) => <option key={p} value={p}>Passager {p}</option>)}
             </select>
           </label>
-          <Wallet userId={passengerId} refreshKey={walletKey} notify={notify} />
+          {tab !== 'payment' && <Wallet userId={passengerId} refreshKey={walletKey} notify={notify} />}
           <NotificationBell userId={passengerId} />
         </div>
       </header>
 
       <section className="hero">
-        <h1>{tab === 'rides' ? 'Où allez-vous aujourd’hui ?' : 'Vos réservations'}</h1>
-        <p>
-          {tab === 'rides'
-            ? 'Trouvez un trajet, réservez votre place en un clic et confirmez avant la fin du blocage.'
-            : 'Suivez chaque réservation en temps réel : paiement, liste d’attente, annulation et fin du trajet.'}
-        </p>
+        <h1>{title}</h1>
+        <p>{subtitle}</p>
       </section>
 
       <main className="content">
-        {tab === 'rides' ? (
+        {tab === 'rides' && (
           <RideSearch
             passengerId={passengerId}
             notify={notify}
             onBooked={() => { loadBookings(); setTab('bookings'); }}
           />
-        ) : (
+        )}
+        {tab === 'bookings' && (
           <MyBookings
             bookings={bookings}
             error={bookingsError}
             notify={notify}
             reload={loadBookings}
             goSearch={() => setTab('rides')}
+          />
+        )}
+        {tab === 'payment' && (
+          <PaymentTab
+            key={passengerId}
+            userId={passengerId}
+            bookings={bookings}
+            refreshKey={`${walletKey}:${paymentRevision}`}
+            refresh={() => setPaymentRevision((n) => n + 1)}
           />
         )}
       </main>
