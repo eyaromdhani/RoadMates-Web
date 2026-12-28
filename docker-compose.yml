@@ -64,7 +64,10 @@ services:
     hostname: peer1
     environment:
       SPRING_PROFILES_ACTIVE: peer1
+      LOGGING_FILE_NAME: /app/logs/eureka-peer1.log
       JAVA_OPTS: "-Xms128m -Xmx256m"
+    volumes:
+      - roadmates-eureka-peer1-logs:/app/logs
     ports:
       - "8761:8761"
     healthcheck:
@@ -84,7 +87,10 @@ services:
     hostname: peer2
     environment:
       SPRING_PROFILES_ACTIVE: peer2
+      LOGGING_FILE_NAME: /app/logs/eureka-peer2.log
       JAVA_OPTS: "-Xms128m -Xmx256m"
+    volumes:
+      - roadmates-eureka-peer2-logs:/app/logs
     ports:
       - "8762:8762"
     healthcheck:
@@ -103,7 +109,10 @@ services:
     container_name: roadmates-gateway
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      LOGGING_FILE_NAME: /app/logs/gateway.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-gateway-logs:/app/logs
     ports:
       - "8888:8888"
     depends_on:
@@ -124,7 +133,9 @@ services:
   trajets:
     build:
       context: ./Eureka_RoadMates/Trajets
+    image: roadmates/trajets:latest
     container_name: roadmates-trajets
+    hostname: trajets
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/trajetsdb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -134,9 +145,51 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      EUREKA_INSTANCE_INSTANCE_ID: trajets-1:8081
+      LOGGING_FILE_NAME: /app/logs/trajets.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-trajets-logs:/app/logs
     ports:
       - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  trajets-2:
+    build:
+      context: ./Eureka_RoadMates/Trajets
+    image: roadmates/trajets:latest
+    container_name: roadmates-trajets-2
+    hostname: trajets-2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/trajetsdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      EUREKA_INSTANCE_INSTANCE_ID: trajets-2:8081
+      LOGGING_FILE_NAME: /app/logs/trajets-2.log
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-trajets-2-logs:/app/logs
+    ports:
+      - "8091:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -166,7 +219,10 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      LOGGING_FILE_NAME: /app/logs/reservation.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-reservation-logs:/app/logs
     ports:
       - "8082:8082"
     depends_on:
@@ -199,7 +255,10 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      LOGGING_FILE_NAME: /app/logs/paiement.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-paiement-logs:/app/logs
     ports:
       - "8083:8083"
     depends_on:
@@ -229,7 +288,10 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      LOGGING_FILE_NAME: /app/logs/avis.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-avis-logs:/app/logs
     ports:
       - "8084:8084"
     depends_on:
@@ -251,7 +313,9 @@ services:
   fidelite:
     build:
       context: ./Eureka_RoadMates/Fidelite
+    image: roadmates/fidelite:latest
     container_name: roadmates-fidelite
+    hostname: fidelite
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fidelitedb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -261,9 +325,51 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      EUREKA_INSTANCE_INSTANCE_ID: fidelite-1:8085
+      LOGGING_FILE_NAME: /app/logs/fidelite.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-fidelite-logs:/app/logs
     ports:
       - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  fidelite-2:
+    build:
+      context: ./Eureka_RoadMates/Fidelite
+    image: roadmates/fidelite:latest
+    container_name: roadmates-fidelite-2
+    hostname: fidelite-2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fidelitedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      EUREKA_INSTANCE_INSTANCE_ID: fidelite-2:8085
+      LOGGING_FILE_NAME: /app/logs/fidelite-2.log
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-fidelite-2-logs:/app/logs
+    ports:
+      - "8095:8085"
     depends_on:
       postgres:
         condition: service_healthy
@@ -291,7 +397,10 @@ services:
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      LOGGING_FILE_NAME: /app/logs/incidents.log
       JAVA_OPTS: "-Xms128m -Xmx384m"
+    volumes:
+      - roadmates-incidents-logs:/app/logs
     ports:
       - "8086:8086"
     depends_on:
@@ -323,6 +432,8 @@ services:
       EUREKA_HOSTNAME: notification
       EUREKA_IP_ADDR: notification
       EUREKA_URLS: http://peer1:8761/eureka/apps/,http://peer2:8762/eureka/apps/
+    volumes:
+      - roadmates-notification-logs:/app/logs
     ports:
       - "8087:8087"
     depends_on:
@@ -341,10 +452,128 @@ services:
     networks:
       - roadmates-net
 
+  # ==================== FRONTENDS (NGINX -> GATEWAY) ====================
+  frontend-reservation:
+    build:
+      context: ./FrontEnd/reservation-app
+    container_name: roadmates-frontend-reservation
+    volumes:
+      - roadmates-frontend-reservation-logs:/var/log/nginx
+    ports:
+      - "5173:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
+  frontend-trajets:
+    build:
+      context: ./FrontEnd/trajets-app
+    container_name: roadmates-frontend-trajets
+    volumes:
+      - roadmates-frontend-trajets-logs:/var/log/nginx
+    ports:
+      - "5174:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
+  frontend-fidelite:
+    build:
+      context: ./FrontEnd/fidelite-app
+    container_name: roadmates-frontend-fidelite
+    volumes:
+      - roadmates-frontend-fidelite-logs:/var/log/nginx
+    ports:
+      - "5175:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
+  frontend-avis:
+    build:
+      context: ./FrontEnd/avis-app
+    container_name: roadmates-frontend-avis
+    volumes:
+      - roadmates-frontend-avis-logs:/var/log/nginx
+    ports:
+      - "5176:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
+  frontend-incidents:
+    build:
+      context: ./FrontEnd/incidents-app
+    container_name: roadmates-frontend-incidents
+    volumes:
+      - roadmates-frontend-incidents-logs:/var/log/nginx
+    ports:
+      - "5177:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
 volumes:
   roadmates-postgres-data:
   roadmates-mongo-data:
   roadmates-rabbitmq-data:
+  roadmates-eureka-peer1-logs:
+  roadmates-eureka-peer2-logs:
+  roadmates-gateway-logs:
+  roadmates-trajets-logs:
+  roadmates-trajets-2-logs:
+  roadmates-reservation-logs:
+  roadmates-paiement-logs:
+  roadmates-avis-logs:
+  roadmates-fidelite-logs:
+  roadmates-fidelite-2-logs:
+  roadmates-incidents-logs:
+  roadmates-notification-logs:
+  roadmates-frontend-reservation-logs:
+  roadmates-frontend-trajets-logs:
+  roadmates-frontend-fidelite-logs:
+  roadmates-frontend-avis-logs:
+  roadmates-frontend-incidents-logs:
 
 networks:
   roadmates-net:
