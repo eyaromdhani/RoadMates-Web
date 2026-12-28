@@ -455,7 +455,8 @@ services:
   # ==================== FRONTENDS (NGINX -> GATEWAY) ====================
   frontend-reservation:
     build:
-      context: ./FrontEnd/reservation-app
+      context: ./FrontEnd
+      dockerfile: reservation-app/Dockerfile
     container_name: roadmates-frontend-reservation
     volumes:
       - roadmates-frontend-reservation-logs:/var/log/nginx
@@ -553,6 +554,26 @@ services:
     networks:
       - roadmates-net
 
+  frontend-paiement:
+    build:
+      context: ./FrontEnd/paiement-app
+    container_name: roadmates-frontend-paiement
+    volumes:
+      - roadmates-frontend-paiement-logs:/var/log/nginx
+    ports:
+      - "5178:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - roadmates-net
+
 volumes:
   roadmates-postgres-data:
   roadmates-mongo-data:
@@ -574,6 +595,7 @@ volumes:
   roadmates-frontend-fidelite-logs:
   roadmates-frontend-avis-logs:
   roadmates-frontend-incidents-logs:
+  roadmates-frontend-paiement-logs:
 
 networks:
   roadmates-net:
