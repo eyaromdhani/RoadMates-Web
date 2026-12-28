@@ -35,7 +35,7 @@ export default function PaymentTab({ userId, notify, preselectedBookingId = '' }
   const [tripSeats, setTripSeats] = useState('3');
   const [tripPrice, setTripPrice] = useState('25');
   const [managedRideId, setManagedRideId] = useState('');
-  const [managedRideStatus, setManagedRideStatus] = useState('COMPLETED');
+  const [managedRideStatus, setManagedRideStatus] = useState('STARTED');
 
   useEffect(() => {
     if (preselectedBookingId) setBookingId(String(preselectedBookingId));
@@ -120,8 +120,23 @@ export default function PaymentTab({ userId, notify, preselectedBookingId = '' }
     }
     runAction(async () => {
       const departureDatetime = `${tripDeparture}:00`;
+      const driverId = '00000001-0001-0001-0001-000000000001';
+      const vehicles = arrayOf(await api.paymentServiceVehicles());
+      let vehicle = vehicles.find((item) =>
+        String(item.ownerId).toLowerCase() === driverId && Number(item.seatsCount || 0) >= Number(tripSeats));
+      if (!vehicle) {
+        vehicle = await api.createPaymentVehicle({
+          ownerId: driverId,
+          brand: 'Toyota',
+          model: 'RoadMates Demo',
+          color: 'Blanc',
+          plateNumber: `PAY-${Date.now().toString().slice(-8)}`,
+          seatsCount: Math.max(4, Number(tripSeats)),
+        });
+      }
       const ride = await api.createPaymentRide({
-        driverId: '00000001-0001-0001-0001-000000000001',
+        driverId,
+        vehicle: { id: vehicle.id },
         fromCity: tripFrom.trim(),
         toCity: tripTo.trim(),
         departureDatetime,
@@ -133,31 +148,18 @@ export default function PaymentTab({ userId, notify, preselectedBookingId = '' }
       if (newRideId === undefined || newRideId === null) {
         throw new Error('Trajet créé sans identifiant; impossible de préparer la réservation.');
       }
-      const index = {
-        id: Number(newRideId),
-        driverId: 1,
-        departure: tripFrom.trim(),
-        arrival: tripTo.trim(),
-        departAt: departureDatetime,
-        price: Number(tripPrice),
-        seatsLeft: Number(tripSeats),
-      };
-      try {
-        const indexedRides = arrayOf(await api.paymentRideIndex());
-        const exists = indexedRides.some((item) => String(item.id) === String(newRideId));
-        if (exists) await api.updatePaymentRideIndex(newRideId, index);
-        else await api.createPaymentRideIndex(index);
-        const booking = await api.createPaymentBooking(newRideId, userId, 1);
-        setBookingId(String(booking.id ?? booking.bookingId ?? ''));
-      } catch (error) {
-        throw new Error(`Trajet #${newRideId} créé, mais la réservation n’a pas abouti : ${error.message}`);
-      }
+      const booking = await api.createPaymentBooking(newRideId, userId, 1);
+      setBookingId(String(booking.id ?? booking.bookingId ?? ''));
     }, 'Trajet créé et réservation réelle enregistrée. Vous pouvez maintenant la protéger dans Paiement.');
   };
 
   const changeRideStatus = (event) => {
     event.preventDefault();
-    runAction(() => api.updatePaymentRideStatus(managedRideId, managedRideStatus), `Statut du trajet mis à jour : ${managedRideStatus}.`);
+    const start = managedRideStatus === 'STARTED';
+    runAction(
+      () => start ? api.startPaymentRide(managedRideId) : api.completePaymentRide(managedRideId),
+      start ? 'Trajet démarré.' : 'Trajet terminé. Vous pouvez maintenant lancer son règlement.',
+    );
   };
 
   const unread = notifications.filter((item) => !item.read).length;
@@ -233,7 +235,7 @@ export default function PaymentTab({ userId, notify, preselectedBookingId = '' }
         </section>
 
         <section className="pv-card">
-          <div className="pv-card-head"><div><small>GESTION TRAJETS</small><h3>Modifier le statut d’un trajet réel</h3></div><i className="ti ti-adjustments" /></div>
+          <div className="pv-card-head"><div><small>GESTION TRAJETS</small><h3>Démarrer ou terminer un trajet réel</h3></div><i className="ti ti-adjustments" /></div>
           <form className="pv-form" onSubmit={changeRideStatus}>
             <label>Trajet
               <select value={managedRideId} onChange={(e) => setManagedRideId(e.target.value)} required>
@@ -241,15 +243,14 @@ export default function PaymentTab({ userId, notify, preselectedBookingId = '' }
                 {ridesWithActions.map((item) => <option key={item.id} value={item.id}>#{item.id} · {item.fromCity || item.startCity || 'Départ'} → {item.toCity || item.endCity || 'Arrivée'} · {item.status}</option>)}
               </select>
             </label>
-            <label>Nouveau statut
+            <label>Action
               <select value={managedRideStatus} onChange={(e) => setManagedRideStatus(e.target.value)}>
-                <option value="OPEN">OPEN · ouvert</option>
-                <option value="COMPLETED">COMPLETED · terminé</option>
-                <option value="CANCELLED">CANCELLED · annulé</option>
+                <option value="STARTED">Démarrer le trajet</option>
+                <option value="COMPLETED">Terminer le trajet</option>
               </select>
             </label>
-            <button className="ghost" disabled={busy || !managedRideId}>Enregistrer le statut</button>
-            <small>Après paiement protégé, mettez le trajet à COMPLETED puis lancez son règlement.</small>
+            <button className="ghost" disabled={busy || !managedRideId}>Exécuter l’action</button>
+            <small>Le démarrage exige une réservation confirmée et l’ouverture de la fenêtre de départ. Terminez ensuite le trajet avant de lancer son règlement.</small>
           </form>
         </section>
 
