@@ -21,9 +21,10 @@ import RideReliabilityScreen from './RideReliabilityScreen';
 type ConfirmTarget =
   | { kind: 'right'; id: string }
   | { kind: 'review'; id: string }
-  | { kind: 'score'; id: string };
+  | { kind: 'score'; id: string }
+  | { kind: 'approve-report'; id: string };
 
-type AdminSection = 'actions' | 'rights' | 'scores-reviews' | 'reliability';
+type AdminSection = 'actions' | 'moderation' | 'rights' | 'scores-reviews' | 'reliability';
 
 const STATUS_OPTIONS: RightStatus[] = ['PENDING', 'USED', 'EXPIRED', 'CANCELLED'];
 
@@ -57,8 +58,9 @@ export default function AdminScreen({
   const [allRights, setAllRights] = useState<ReviewRight[]>([]);
   const [loadingRights, setLoadingRights] = useState(false);
 
-  // (d) Tous les avis & tous les scores
+  // (d) Tous les avis, tous les scores & modération
   const [allReviews, setAllReviews] = useState<Review[]>([]);
+  const [reportedReviews, setReportedReviews] = useState<Review[]>([]);
   const [allScores, setAllScores] = useState<TrustScore[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export default function AdminScreen({
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [recalcUserId, setRecalcUserId] = useState<string | null>(null);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
 
   const loadRights = useCallback(async (filter: 'ALL' | RightStatus) => {
     setLoadingRights(true);
@@ -86,11 +89,13 @@ export default function AdminScreen({
   const loadReviewsAndScores = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [reviews, scores] = await Promise.all([
+      const [reviews, reported, scores] = await Promise.all([
         reviewsService.getAll(0, 100),
+        reviewsService.getReported(),
         trustScoreService.getAll(),
       ]);
       setAllReviews(reviews);
+      setReportedReviews(reported);
       setAllScores(scores);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur chargement des avis / scores');
@@ -197,6 +202,19 @@ export default function AdminScreen({
     }
   };
 
+  const handleRejectReport = async (id: string) => {
+    setResolvingId(id);
+    try {
+      await reviewsService.resolveReport(id, false);
+      notify('Contestation refusée : l’avis a été rétabli et les utilisateurs notifiés.', 'green');
+      await loadReviewsAndScores();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erreur lors du rétablissement', 'red');
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
   const executeDelete = async () => {
     if (!confirmTarget) return;
     setConfirmBusy(true);
@@ -208,6 +226,10 @@ export default function AdminScreen({
       } else if (confirmTarget.kind === 'review') {
         await reviewsService.remove(confirmTarget.id);
         notify('Avis supprimé et score recalculé.', 'green');
+        await loadReviewsAndScores();
+      } else if (confirmTarget.kind === 'approve-report') {
+        await reviewsService.resolveReport(confirmTarget.id, true);
+        notify('Contestation validée : avis supprimé et utilisateurs notifiés.', 'green');
         await loadReviewsAndScores();
       } else {
         await trustScoreService.remove(confirmTarget.id);
@@ -234,6 +256,16 @@ export default function AdminScreen({
             onClick={() => setSection('actions')}
           >
             <i className="ti ti-bolt" /> Actions & Maintenance
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'moderation'}
+            className={section === 'moderation' ? 'admin-tab on' : ''}
+            onClick={() => setSection('moderation')}
+          >
+            <i className="ti ti-flag" /> Modération
+            {reportedReviews.length > 0 && <span className="count" style={{ background: 'var(--red)' }}>{reportedReviews.length}</span>}
           </button>
           <button
             type="button"
@@ -398,6 +430,87 @@ export default function AdminScreen({
             )}
           </section>
         </div>
+      )}
+
+      {section === 'moderation' && (
+        <section className="card stack">
+          <div className="row-between">
+            <div>
+              <h3 style={{ margin: 0 }}>Avis contestés en attente de décision ({reportedReviews.length})</h3>
+              <p className="muted" style={{ margin: '4px 0 0' }}>
+                Validez une contestation (l'avis est supprimé) ou refusez-la (l'avis est rétabli dans le score).
+              </p>
+            </div>
+            <button type="button" className="ghost sm" onClick={loadReviewsAndScores} disabled={loadingData}>
+              <i className={`ti ti-refresh ${loadingData ? 'spin' : ''}`} /> Actualiser
+            </button>
+          </div>
+
+          {reportedReviews.length === 0 ? (
+            <div className="empty">
+              <i className="ti ti-shield-check" />
+              <h3>Aucun avis contesté</h3>
+              <p>Tous les signalements ont été traités.</p>
+            </div>
+          ) : (
+            <div className="grid">
+              {reportedReviews.map((rev) => (
+                <article key={rev.id} className="card stack" style={{ borderColor: '#f5b7b1' }}>
+                  <div className="row-between">
+                    <StarDisplay value={rev.rating} />
+                    <span className="badge red">
+                      <i className="ti ti-flag" /> Contesté
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: 13 }}>
+                    <div>
+                      <span className="muted">Auteur : </span>
+                      <strong>{formatAdminUser(rev.reviewerId)}</strong>
+                    </div>
+                    <div>
+                      <span className="muted">Évalué : </span>
+                      <strong>{formatAdminUser(rev.revieweeId)}</strong>
+                    </div>
+                    <div>
+                      <span className="muted">Trajet : </span>
+                      <span className="mono">{rev.rideId}</span>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: 0, fontSize: 14 }}>
+                    {rev.comment || <em className="muted">Aucun commentaire</em>}
+                  </p>
+
+                  <div style={{ background: 'var(--red-bg)', color: 'var(--red)', padding: 10, borderRadius: 8, fontSize: 13 }}>
+                    <strong>Motif :</strong> {rev.reportReason || '—'}
+                    {rev.reportedAt && <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>Signalé le {formatDateTime(rev.reportedAt)}</div>}
+                  </div>
+
+                  <div className="row-gap" style={{ marginTop: 'auto' }}>
+                    <button
+                      type="button"
+                      className="danger sm"
+                      disabled={resolvingId === rev.id}
+                      onClick={() => setConfirmTarget({ kind: 'approve-report', id: rev.id })}
+                    >
+                      <i className="ti ti-trash" /> Valider (supprimer)
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary sm"
+                      disabled={resolvingId === rev.id}
+                      onClick={() => handleRejectReport(rev.id)}
+                    >
+                      {resolvingId === rev.id ? <i className="ti ti-loader-2 spin" /> : <i className="ti ti-check" />}
+                      Refuser (rétablir)
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {section === 'rights' && (
@@ -607,7 +720,9 @@ export default function AdminScreen({
         open={Boolean(confirmTarget)}
         title="Confirmer la suppression"
         message={
-          confirmTarget?.kind === 'review'
+          confirmTarget?.kind === 'approve-report'
+            ? "Valider cette contestation supprimera définitivement l'avis et notifiera les deux utilisateurs."
+            : confirmTarget?.kind === 'review'
             ? "Voulez-vous vraiment supprimer cet avis ? Le score de confiance de l'utilisateur évalué sera recalculé."
             : confirmTarget?.kind === 'right'
             ? "Voulez-vous vraiment supprimer ce droit d'avis ?"

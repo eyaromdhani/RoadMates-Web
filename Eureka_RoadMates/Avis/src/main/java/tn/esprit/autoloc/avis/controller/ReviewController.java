@@ -64,11 +64,21 @@ public class ReviewController {
         return reviewService.update(id, review.toEntity());
     }
 
+    @GetMapping("/reported")
+    public List<Review> getReported() {
+        return moderationService.getReported();
+    }
+
     @PostMapping("/{id}/report")
     public Review report(@PathVariable String id,
                          @RequestHeader(value = "X-User-Id", required = false) String userId,
                          @Valid @RequestBody ReviewReportDto body) {
         return moderationService.report(id, userId, body.getReason());
+    }
+
+    @PostMapping("/{id}/resolve-report")
+    public Review resolveReport(@PathVariable String id, @RequestParam boolean approve) {
+        return moderationService.resolveReport(id, approve);
     }
 
     @DeleteMapping("/{id}")

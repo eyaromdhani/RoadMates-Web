@@ -25,10 +25,18 @@ export const reviewsService = {
   update: (id: string, payload: ReviewUpdateRequest) =>
     request<Review>('PUT', `${BASE}/${encodeURIComponent(id)}`, { body: payload }),
 
+  getReported: () =>
+    request<Review[]>('GET', `${BASE}/reported`),
+
   report: (id: string, userId: string, reason: string) =>
     request<Review>('POST', `${BASE}/${encodeURIComponent(id)}/report`, {
       userId,
       body: { reason },
+    }),
+
+  resolveReport: (id: string, approve: boolean) =>
+    request<Review>('POST', `${BASE}/${encodeURIComponent(id)}/resolve-report`, {
+      params: { approve },
     }),
 
   remove: (id: string) =>
