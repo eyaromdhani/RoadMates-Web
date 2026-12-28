@@ -197,9 +197,20 @@ input, select { font: inherit; color: inherit; }
 .spin { display: inline-block; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-@media (max-width: 720px) {
+@media (max-width: 1000px) {
   .topbar { flex-wrap: wrap; padding: 10px 16px; gap: 10px; }
   .tabs { margin-left: 0; order: 3; width: 100%; }
+}
+@media (max-width: 480px) {
+  .topbar { padding-inline: 12px; }
+  .right { gap: 8px; }
+  .who i, .tabs i { display: none; }
+  .right .wallet-btn { padding-inline: 8px; white-space: nowrap; }
+  .tabs { justify-content: space-between; flex-wrap: wrap; gap: 2px; }
+  .tabs button { padding: 9px 5px; font-size: 14px; gap: 4px; }
+  .tabs .count { padding: 0 5px; }
+}
+@media (max-width: 720px) {
   .hero { padding: 24px 16px 24px; }
   .search { flex-wrap: wrap; }
   .field { flex-basis: 100%; }
