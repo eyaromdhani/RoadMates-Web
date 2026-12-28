@@ -1,4 +1,5 @@
 services:
+  # ==================== INFRASTRUCTURE ====================
   postgres:
     image: postgres:16
     container_name: roadmates-postgres
@@ -10,8 +11,16 @@ services:
       - "5432:5432"
     volumes:
       - roadmates-postgres-data:/var/lib/postgresql/data
-      # crée trajetsdb, reservationdb, fidelitedb au premier démarrage
+      # cree trajetsdb, reservationdb, fidelitedb au premier demarrage
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - roadmates-net
 
   mongo:
     image: mongo:7
@@ -20,6 +29,14 @@ services:
       - "27017:27017"
     volumes:
       - roadmates-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - roadmates-net
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -27,7 +44,308 @@ services:
     ports:
       - "5672:5672"     # microservices (AMQP)
       - "15672:15672"   # interface web : http://localhost:15672 (guest / guest)
+    volumes:
+      - roadmates-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - roadmates-net
+
+  # ==================== DISCOVERY (EUREKA CLUSTER) ====================
+  peer1:
+    build:
+      context: ./Eureka_RoadMates/Eureka_RoadMates
+    image: roadmates/eureka:latest
+    container_name: roadmates-eureka-peer1
+    hostname: peer1
+    environment:
+      SPRING_PROFILES_ACTIVE: peer1
+      JAVA_OPTS: "-Xms128m -Xmx256m"
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8761/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - roadmates-net
+
+  peer2:
+    build:
+      context: ./Eureka_RoadMates/Eureka_RoadMates
+    image: roadmates/eureka:latest
+    container_name: roadmates-eureka-peer2
+    hostname: peer2
+    environment:
+      SPRING_PROFILES_ACTIVE: peer2
+      JAVA_OPTS: "-Xms128m -Xmx256m"
+    ports:
+      - "8762:8762"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8762/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - roadmates-net
+
+  # ==================== API GATEWAY ====================
+  gateway:
+    build:
+      context: ./Eureka_RoadMates/Gateway
+    container_name: roadmates-gateway
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8888:8888"
+    depends_on:
+      peer1:
+        condition: service_healthy
+      peer2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8888/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - roadmates-net
+
+  # ==================== MICROSERVICES ====================
+  trajets:
+    build:
+      context: ./Eureka_RoadMates/Trajets
+    container_name: roadmates-trajets
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/trajetsdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  reservation:
+    build:
+      context: ./Eureka_RoadMates/Reservation
+    container_name: roadmates-reservation
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservationdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  paiement:
+    build:
+      context: ./Eureka_RoadMates/Paiement
+    container_name: roadmates-paiement
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/paiementdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  avis:
+    build:
+      context: ./Eureka_RoadMates/Avis
+    container_name: roadmates-avis
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/avisdb
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8084:8084"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8084/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  fidelite:
+    build:
+      context: ./Eureka_RoadMates/Fidelite
+    container_name: roadmates-fidelite
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fidelitedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  incidents:
+    build:
+      context: ./Eureka_RoadMates/Incidents
+    container_name: roadmates-incidents
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/incidentsdb
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    ports:
+      - "8086:8086"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8086/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
+
+  notification:
+    build:
+      context: ./Eureka_RoadMates/Notification
+    container_name: roadmates-notification
+    hostname: notification
+    environment:
+      PORT: 8087
+      MONGO_URI: mongodb://mongo:27017/notificationdb
+      RABBIT_URL: amqp://guest:guest@rabbitmq:5672
+      GATEWAY_URL: http://gateway:8888
+      EUREKA_HOSTNAME: notification
+      EUREKA_IP_ADDR: notification
+      EUREKA_URLS: http://peer1:8761/eureka/apps/,http://peer2:8762/eureka/apps/
+    ports:
+      - "8087:8087"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8087/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - roadmates-net
 
 volumes:
   roadmates-postgres-data:
   roadmates-mongo-data:
+  roadmates-rabbitmq-data:
+
+networks:
+  roadmates-net:
+    driver: bridge

@@ -1,7 +1,14 @@
 const { Eureka } = require('eureka-js-client');
 
 module.exports = function createEurekaClient(port) {
-    const host = 'localhost';
+    const host = process.env.EUREKA_HOSTNAME || 'localhost';
+    const ipAddr = process.env.EUREKA_IP_ADDR || '127.0.0.1';
+    const serviceUrls = process.env.EUREKA_URLS
+        ? process.env.EUREKA_URLS.split(',').map(u => u.trim()).filter(Boolean)
+        : [
+            'http://peer1:8761/eureka/apps/',
+            'http://peer2:8762/eureka/apps/',
+        ];
     const p = Number(port);
 
     return new Eureka({
@@ -9,7 +16,7 @@ module.exports = function createEurekaClient(port) {
             app: 'NOTIFICATION',
             instanceId: `notification:${p}`,          // unique par instance
             hostName: host,
-            ipAddr: '127.0.0.1',
+            ipAddr,
             port: { $: p, '@enabled': true },
             vipAddress: 'notification',
             statusPageUrl: `http://${host}:${p}/info`,
@@ -21,10 +28,7 @@ module.exports = function createEurekaClient(port) {
         },
         eureka: {
             serviceUrls: {
-                default: [
-                    'http://peer1:8761/eureka/apps/',
-                    'http://peer2:8762/eureka/apps/',
-                ],
+                default: serviceUrls,
             },
             registerWithEureka: true,
             fetchRegistry: true,
