@@ -35,6 +35,7 @@ public class SosAlertService {
         SosAlert saved = repository.save(alert);
 
         eventPublisher.publishSosAlertCreated(new SosAlertCreatedEvent(
+                "sos:" + saved.getId(),
                 saved.getId(),
                 saved.getUserId(),
                 saved.getTripId(),
