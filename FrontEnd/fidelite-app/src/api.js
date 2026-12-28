@@ -70,4 +70,31 @@ export const api = {
   wallet: (userId) => request('GET', '/paiement/wallets/me', { userId }),
   createWallet: (userId) =>
     request('POST', '/paiement/wallets', { body: { ownerId: String(userId), initialBalance: 0 } }),
+
+  // Paiement : portefeuille, opérations interservices et alertes du voyageur.
+  paymentHistory: (userId) => request('GET', '/paiement/payments', { userId }),
+  paymentTransactions: (userId) => request('GET', '/paiement/transactions', { userId }),
+  depositToWallet: (userId, amount, description) =>
+    request('POST', '/paiement/wallets/me/deposit', { userId, body: { amount, description } }),
+  payBookingEscrow: (userId, bookingId, stopCity) =>
+    request('POST', '/paiement/payments/bookings/' + bookingId + '/escrow', { userId, body: { stopCity: stopCity || null } }),
+  cancelBookingAndRefund: (userId, bookingId, reason) =>
+    request('POST', '/paiement/payments/bookings/' + bookingId + '/cancel-refund', { userId, body: { cancelledByDriver: false, reason } }),
+  settleRidePayment: (rideId) =>
+    request('POST', '/paiement/payments/rides/' + rideId + '/settle'),
+  paymentServiceRides: () => request('GET', '/trajets/api/rides'),
+  paymentServiceBookings: () => request('GET', '/reservation/bookings'),
+  createPaymentRide: (ride) => request('POST', '/trajets/api/rides', { body: ride }),
+  paymentRideIndex: () => request('GET', '/reservation/search/rides'),
+  createPaymentRideIndex: (ride) => request('POST', '/reservation/search/rides', { body: ride }),
+  updatePaymentRideIndex: (rideId, ride) => request('PUT', `/reservation/search/rides/${rideId}`, { body: ride }),
+  createPaymentBooking: (rideId, passengerId, seats) => request('POST', '/reservation/bookings', { params: { rideId, passengerId, seats } }),
+  updatePaymentRideStatus: (rideId, status) => request('PATCH', `/trajets/api/rides/${rideId}/status`, { params: { value: status } }),
+  paymentServiceReviews: () => request('GET', '/avis/reviews'),
+  paymentServiceIncidents: () => request('GET', '/incidents/incidents'),
+  paymentServiceRewards: () => request('GET', '/fidelite/api/loyalty/rewards/active'),
+  paymentNotifications: (userId) =>
+    request('GET', '/notification/api/notifications/user/' + encodeURIComponent(userId)),
+  markPaymentNotificationRead: (id) =>
+    request('PATCH', '/notification/api/notifications/' + encodeURIComponent(id) + '/read'),
 };

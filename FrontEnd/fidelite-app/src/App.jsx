@@ -6,6 +6,7 @@ import Rewards from './components/Rewards.jsx';
 import Participations from './components/Participations.jsx';
 import Admin from './components/Admin.jsx';
 import Wallet from './components/Wallet.jsx';
+import PaymentTab from './components/PaymentTab.jsx';
 import Toasts from './components/Toasts.jsx';
 
 const HERO = {
@@ -13,11 +14,13 @@ const HERO = {
   rewards: ['Récompenses', 'Échangez vos points contre du crédit dans votre portefeuille RoadMates.'],
   rides: ['Mes trajets', 'Les points sont crédités automatiquement à la fin du trajet. Vous pouvez aussi forcer le règlement ici.'],
   admin: ['Administration', 'Gérez le catalogue des récompenses et des badges.'],
+  payment: ['Vos paiements', 'Consultez votre portefeuille, vos opérations et les services liés à vos trajets.'],
 };
 
 export default function App() {
   const [tab, setTab] = useState('account');
   const [userId, setUserId] = useState(PASSENGERS[0].id);
+  const [paymentBookingId, setPaymentBookingId] = useState('');
 
   const [account, setAccount] = useState(undefined);   // undefined = chargement, null = pas encore de compte
   const [accountError, setAccountError] = useState(null);
@@ -89,7 +92,7 @@ export default function App() {
           <div className="brand">
             <span className="logo"><i className="ti ti-car" /></span>
             <span>Road<b>Mates</b></span>
-            <small>Fidélité</small>
+            <small>{tab === 'payment' ? 'Paiement' : 'Fidélité'}</small>
           </div>
           <nav className="tabs">
             <button className={tab === 'account' ? 'on' : ''} onClick={() => setTab('account')}>
@@ -103,6 +106,9 @@ export default function App() {
             </button>
             <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab('admin')}>
               <i className="ti ti-settings" /> Administration
+            </button>
+            <button className={tab === 'payment' ? 'on' : ''} onClick={() => setTab('payment')}>
+              <i className="ti ti-wallet" /> Paiement
             </button>
           </nav>
           <div className="right">
@@ -153,11 +159,19 @@ export default function App() {
               />
           )}
           {tab === 'rides' && (
-              <Participations userId={userId} history={history} notify={notify} reload={loadAccount} />
+              <Participations
+                  userId={userId}
+                  history={history}
+                  notify={notify}
+                  reload={loadAccount}
+                  onOpenPayment={() => setTab('payment')}
+                  onPayBooking={(id) => { setPaymentBookingId(String(id)); setTab('payment'); }}
+              />
           )}
           {tab === 'admin' && (
               <Admin rewards={rewards} badges={badges} error={catalogError} notify={notify} reload={loadCatalog} />
           )}
+          {tab === 'payment' && <PaymentTab userId={userId} notify={notify} preselectedBookingId={paymentBookingId} />}
         </main>
 
         <Toasts toasts={toasts} />
