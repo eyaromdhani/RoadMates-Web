@@ -3,3 +3,8 @@ node_modules/
 .idea/
 target/
 *.iml
+# Local Docker backups / dumps
+docker-backup/
+*.archive
+*_backup.sql
+rabbitmq_defs.json
