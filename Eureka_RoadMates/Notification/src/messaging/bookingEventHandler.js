@@ -5,19 +5,18 @@ const trajetsClient = require('../clients/trajetsClient');
 
 const fmt = d => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-// Conducteur : dans l'événement (après A3) sinon demandé à Trajets
 async function driverOf(e) {
     if (e.driverId) return String(e.driverId);
     if (!e.rideId) return null;
+
     try {
         const ride = await trajetsClient.getRide(e.rideId);
         return ride ? String(ride.driverId) : null;
     } catch {
-        return null;                           // Trajets en panne : on prévient au moins le passager
+        return null;
     }
 }
 
-// Une réservation annulée / expirée n'a plus besoin de messagerie (lien avec G1)
 async function closeConversation(reservationId) {
     const c = await conversationRepository.findByBookingId(String(reservationId));
     if (c && c.status === 'OPEN') {
@@ -26,12 +25,39 @@ async function closeConversation(reservationId) {
     }
 }
 
-// Règles métier : qui prévenir, avec quel message, pour chaque événement
 async function buildNotifications(key, e) {
+    if (key === 'sos.triggered') {
+        if (!e.tripId) {
+            console.warn(`SOS ${e.alertId || '(sans id)'} sans trajet : aucune notification créée`);
+            return [];
+        }
+
+        if (!e.alertId) {
+            throw new Error('Événement SOS sans alertId');
+        }
+
+        const ride = await trajetsClient.getRide(e.tripId);
+        if (!ride || !ride.driverId) {
+            throw new Error(`Conducteur introuvable pour le trajet ${e.tripId}`);
+        }
+
+        return [{
+            userId: String(ride.driverId),
+            type: 'SOS_TRIGGERED',
+            title: 'Alerte SOS sur votre trajet',
+            content:
+                `SOS déclenché par l'utilisateur ${e.userId}. ` +
+                `Position : ${e.latitude}, ${e.longitude}. ` +
+                `Message : ${e.message || 'Aucun détail fourni.'}`,
+            refId: String(e.alertId)
+        }];
+    }
+
     const passenger = String(e.passengerId);
     const ref = String(e.reservationId);
     const seats = `${e.seats} place(s)`;
     const list = [];
+
     const add = (userId, type, title, content) => {
         if (userId) list.push({ userId, type, title, content, refId: ref });
     };
@@ -49,18 +75,21 @@ async function buildNotifications(key, e) {
             break;
 
         case 'booking.cancelled': {
-            add(passenger, 'BOOKING_CANCELLED', 'Réservation annulée', e.reason || `Votre réservation #${ref} est annulée.`);
-            // le conducteur n'est prévenu que si c'est le passager qui annule
+            add(passenger, 'BOOKING_CANCELLED', 'Réservation annulée',
+                e.reason || `Votre réservation #${ref} est annulée.`);
+
             if ((e.reason || '').startsWith('Annulée par le passager')) {
                 add(await driverOf(e), 'BOOKING_CANCELLED', 'Un passager a annulé',
                     `La réservation #${ref} est annulée : ${seats} à nouveau disponible(s) sur votre trajet #${e.rideId}.`);
             }
+
             await closeConversation(ref);
             break;
         }
 
         case 'booking.reconfirmation-required':
-            add(passenger, 'BOOKING_RECONFIRMATION_REQUIRED', 'Action requise : horaire modifié', e.reason);
+            add(passenger, 'BOOKING_RECONFIRMATION_REQUIRED',
+                'Action requise : horaire modifié', e.reason);
             break;
 
         case 'booking.reconfirmed':
@@ -81,24 +110,33 @@ async function buildNotifications(key, e) {
             break;
 
         default:
-            break;                               // événement non concerné
+            break;
     }
+
     return list;
 }
 
-// Point d'entrée appelé pour chaque message RabbitMQ
 module.exports = async function handleBookingEvent(key, e) {
-    // Idempotence : un événement déjà traité est ignoré
+    if (key === 'sos.triggered' && !e.eventId) {
+        throw new Error('Événement SOS sans eventId');
+    }
+
     if (e.eventId && await processedEventRepository.findByEventId(e.eventId)) {
-        console.log(`G3 : [${key}] ${e.eventId} déjà traité, ignoré`);
+        console.log(`Événement [${key}] ${e.eventId} déjà traité, ignoré`);
         return;
     }
+
     const notifications = await buildNotifications(key, e);
-    for (const n of notifications) {
-        await notificationRepository.save(n);
+
+    for (const notification of notifications) {
+        await notificationRepository.save(notification);
     }
+
     if (e.eventId) {
         await processedEventRepository.save({ eventId: e.eventId, type: key });
     }
-    console.log(`G3 : [${key}] réservation #${e.reservationId} -> ${notifications.length} notification(s)`);
+
+    console.log(
+        `Événement [${key}] ${e.eventId || ''} -> ${notifications.length} notification(s)`
+    );
 };
