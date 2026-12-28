@@ -12,6 +12,7 @@ public interface ReviewRightRepository extends MongoRepository<ReviewRight, Stri
     Optional<ReviewRight> findByRideIdAndReviewerIdAndRevieweeId(String rideId, String reviewerId, String revieweeId);
     List<ReviewRight> findByReviewerId(String reviewerId);
     List<ReviewRight> findByStatus(RightStatus status);
+    List<ReviewRight> findByRideIdAndStatus(String rideId, RightStatus status);
     List<ReviewRight> findByBookingIdAndStatus(String bookingId, RightStatus status);
     List<ReviewRight> findByStatusAndExpiresAtBefore(RightStatus status, Date date);
     List<ReviewRight> findByStatusAndExpiresAtBetweenAndReminderSentFalse(RightStatus status, Date from, Date to);
