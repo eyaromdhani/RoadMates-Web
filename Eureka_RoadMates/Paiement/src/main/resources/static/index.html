@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f8fb" />
+    <meta name="description" content="Votre portefeuille et vos paiements RoadMates." />
+    <title>Paiements · RoadMates</title>
+    <link rel="stylesheet" href="./assets/paiement.css" />
+    <script type="module" src="./assets/paiement.js"></script>
+  </head>
+  <body>
+    <svg class="svg-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-car" viewBox="0 0 24 24">
+        <path
+          d="m5 11 1.5-4A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 2l1.5 4m-15 0h16v7H4zM7 18v2m10-2v2M7 14h.01M17 14h.01M4 11 2 9m18 2 2-2"
+        />
+      </symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M3 8h15a3 3 0 0 0 0-6H7a4 4 0 0 0-4 4v2m14 6h.01" />
+      </symbol>
+      <symbol id="i-card" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18m-14 5h3" />
+      </symbol>
+      <symbol id="i-ticket" viewBox="0 0 24 24">
+        <path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM13 4v2m0 3v2m0 3v2" />
+      </symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24">
+        <path
+          d="M20 12v9H4v-9m-2-5h20v5H2zm10 0v14m0-14H8.4a2.4 2.4 0 1 1 2.3-3c.6 1.2 1.3 3 1.3 3Zm0 0h3.6a2.4 2.4 0 1 0-2.3-3c-.6 1.2-1.3 3-1.3 3Z"
+        />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10" /></symbol>
+      <symbol id="i-route" viewBox="0 0 24 24">
+        <circle cx="6" cy="19" r="2" />
+        <circle cx="18" cy="5" r="2" />
+        <path d="M8 19h2a4 4 0 0 0 4-4V9a4 4 0 0 1 4-4" />
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <a class="brand" href="#accueil" aria-label="RoadMates, accueil paiements">
+        <span class="brand-mark">
+          <svg><use href="#i-car" /></svg>
+        </span>
+        <span class="brand-name">
+          Road
+          <span>Mates</span>
+        </span>
+        <span class="brand-tag">Paiement</span>
+      </a>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a class="nav-link active" href="#accueil">
+          <svg><use href="#i-wallet" /></svg>
+          Paiement
+        </a>
+        <a class="nav-link" href="#historique">
+          <svg><use href="#i-card" /></svg>
+          Historique
+        </a>
+        <a class="nav-link" href="#data-trajets">
+          <svg><use href="#i-route" /></svg>
+          Trajets
+        </a>
+        <a class="nav-link" href="#data-reservations">
+          <svg><use href="#i-ticket" /></svg>
+          Réservations
+        </a>
+        <a class="nav-link" href="#data-fidelite">
+          <svg><use href="#i-gift" /></svg>
+          Fidélité
+        </a>
+        <a class="nav-link" href="#data-avis">
+          <svg><use href="#i-check" /></svg>
+          Avis
+        </a>
+        <a class="nav-link" href="#data-incidents">
+          <svg><use href="#i-shield" /></svg>
+          Incidents
+        </a>
+        <a class="nav-link" href="#notifications">
+          <svg><use href="#i-clock" /></svg>
+          Notifications
+        </a>
+      </nav>
+      <div class="account-area">
+        <div class="header-balance">
+          <svg><use href="#i-wallet" /></svg>
+          <strong id="header-wallet-balance">— TND</strong>
+        </div>
+        <button id="account-button" class="account-button" type="button" aria-label="Changer de compte">
+          <span id="account-avatar" class="avatar">V</span>
+          <span class="account-copy">
+            <b id="account-label">Mon compte</b>
+            <small id="account-subtitle">Choisir un voyageur</small>
+          </span>
+          <span class="account-caret" aria-hidden="true">⌄</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="accueil" class="main-area">
+      <div id="page-content" class="page-content">
+        <section class="hero-row" aria-labelledby="page-title">
+          <div class="hero-copy">
+            <span class="hero-kicker">
+              <i></i>
+              ESPACE VOYAGEUR
+            </span>
+            <h1 id="page-title">Vos paiements</h1>
+            <p class="welcome-copy">Votre portefeuille et vos trajets, réunis au même endroit.</p>
+          </div>
+          <button id="refresh-button" class="button button-refresh" type="button">
+            <svg><use href="#i-refresh" /></svg>
+            Actualiser
+          </button>
+          <div class="hero-decoration" aria-hidden="true">
+            <svg><use href="#i-route" /></svg>
+          </div>
+        </section>
+
+        <section class="overview-grid" aria-label="Résumé du portefeuille">
+          <article class="wallet-card">
+            <div class="wallet-main">
+              <span class="wallet-label">
+                <svg><use href="#i-wallet" /></svg>
+                MON PORTEFEUILLE
+                <i></i>
+                TND
+              </span>
+              <p id="wallet-balance" class="wallet-number">
+                ••••••
+                <span>TND</span>
+              </p>
+              <div class="wallet-owner">
+                <span class="wallet-avatar" id="wallet-avatar">V</span>
+                <span>
+                  <small>COMPTE VOYAGEUR</small>
+                  <strong id="wallet-owner">Choisissez votre compte</strong>
+                </span>
+              </div>
+            </div>
+            <div class="wallet-side">
+              <span class="wallet-status-pill">
+                <i></i>
+                <span id="wallet-status">En attente</span>
+              </span>
+              <p>Rechargez votre portefeuille et gardez un œil sur chaque trajet.</p>
+              <button class="button wallet-recharge" type="button" data-dialog="deposit-dialog">
+                <svg><use href="#i-plus" /></svg>
+                Recharger
+              </button>
+            </div>
+          </article>
+
+          <article class="summary-card">
+            <span class="metric-icon icon-mint">
+              <svg><use href="#i-shield" /></svg>
+            </span>
+            <span class="metric-label">PAIEMENTS PROTÉGÉS</span>
+            <strong id="held-amount" class="metric-value">
+              —
+              <span>TND</span>
+            </strong>
+            <small id="held-caption" class="metric-caption">En attente de la fin d’un trajet</small>
+          </article>
+          <article class="summary-card">
+            <span class="metric-icon icon-blue">
+              <svg><use href="#i-card" /></svg>
+            </span>
+            <span class="metric-label">OPÉRATIONS</span>
+            <strong id="transaction-count" class="metric-value">
+              —
+              <span>transactions</span>
+            </strong>
+            <small class="metric-caption">Transactions enregistrées</small>
+          </article>
+          <article class="summary-card">
+            <span class="metric-icon icon-lilac">
+              <svg><use href="#i-plus" /></svg>
+            </span>
+            <span class="metric-label">CRÉDITS</span>
+            <strong id="topup-count" class="metric-value">
+              0
+              <span>crédits</span>
+            </strong>
+            <small class="metric-caption">Depuis l’ouverture de ce compte</small>
+          </article>
+          <article class="summary-card">
+            <span class="metric-icon icon-amber">
+              <svg><use href="#i-refresh" /></svg>
+            </span>
+            <span class="metric-label">REMBOURSEMENTS</span>
+            <strong id="refund-total" class="metric-value">
+              0,00
+              <span>TND</span>
+            </strong>
+            <small class="metric-caption">Crédits remboursés au voyageur</small>
+          </article>
+        </section>
+
+        <section id="regler" class="actions-panel" aria-labelledby="actions-title">
+          <div class="section-heading">
+            <div>
+              <span class="section-kicker">VOTRE ESPACE</span>
+              <h2 id="actions-title">Que souhaitez-vous faire ?</h2>
+            </div>
+            <span class="heading-hint">
+              <svg><use href="#i-shield" /></svg>
+              Les opérations apparaissent dans votre historique
+            </span>
+          </div>
+          <div class="action-grid">
+            <button class="action-card" type="button" data-dialog="escrow-dialog">
+              <span class="action-icon icon-mint">
+                <svg><use href="#i-ticket" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Régler une réservation</strong>
+                <small>Confirmer votre place avec un paiement protégé</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <button class="action-card" type="button" data-dialog="cancel-dialog">
+              <span class="action-icon icon-amber">
+                <svg><use href="#i-refresh" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Demander un remboursement</strong>
+                <small>Voir le remboursement selon le délai du trajet</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <button id="recompenses" class="action-card" type="button" data-dialog="reward-dialog">
+              <span class="action-icon icon-lilac">
+                <svg><use href="#i-gift" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Utiliser mes points fidélité</strong>
+                <small>Convertir une récompense en crédit TND</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <button class="action-card action-topup" type="button" data-dialog="deposit-dialog">
+              <span class="action-icon icon-blue">
+                <svg><use href="#i-plus" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Recharger mon portefeuille</strong>
+                <small>Ajouter du crédit avant votre prochain trajet</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <button id="create-wallet-card" class="action-card create-wallet-card" type="button" hidden>
+              <span class="action-icon icon-blue">
+                <svg><use href="#i-wallet" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Créer mon portefeuille</strong>
+                <small>Créer un compte avec un solde initial de zéro</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <button class="action-card" type="button" data-dialog="settlement-dialog">
+              <span class="action-icon icon-mint">
+                <svg><use href="#i-route" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Régler un trajet terminé</strong>
+                <small>Vérifier les incidents et verser la part du conducteur</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </button>
+            <a class="action-card" href="#data-trajets">
+              <span class="action-icon icon-blue">
+                <svg><use href="#i-car" /></svg>
+              </span>
+              <span class="action-copy">
+                <strong>Réserver une place</strong>
+                <small>Choisir un trajet et son tarif avant le paiement</small>
+              </span>
+              <svg class="action-arrow"><use href="#i-chevron" /></svg>
+            </a>
+          </div>
+        </section>
+
+        <section id="integrations" class="integrations-panel" aria-labelledby="integrations-title">
+          <div class="section-heading">
+            <div>
+              <span class="section-kicker">MES TRAJETS</span>
+              <h2>Trajets et réservations</h2>
+            </div>
+            <button id="refresh-service-data" class="button notification-refresh" type="button">
+              <svg><use href="#i-refresh" /></svg>
+              Actualiser
+            </button>
+          </div>
+          <div class="service-data-grid" aria-label="Données des microservices">
+            <article id="data-trajets" class="service-data-card">
+              <div class="service-data-heading">
+                <div>
+                  <span class="section-kicker">TRAJETS</span>
+                  <h3>Choisir un trajet</h3>
+                </div>
+                <span id="trajets-data-status" class="integration-status pending">
+                  <i></i>
+                  Chargement…
+                </span>
+              </div>
+              <div id="trajets-data" class="service-record-list">
+                <div class="notification-empty">Chargement des trajets…</div>
+              </div>
+              <a class="app-link" href="http://localhost:5174/" target="_blank" rel="noopener">
+                Publier et gérer mes trajets
+                <svg><use href="#i-arrow" /></svg>
+              </a>
+            </article>
+            <article id="data-reservations" class="service-data-card">
+              <div class="service-data-heading">
+                <div>
+                  <span class="section-kicker">RÉSERVATIONS</span>
+                  <h3>Mes réservations</h3>
+                </div>
+                <span id="reservations-data-status" class="integration-status pending">
+                  <i></i>
+                  Chargement…
+                </span>
+              </div>
+              <div id="reservations-data" class="service-record-list">
+                <div class="notification-empty">Chargement des réservations…</div>
+              </div>
+              <a class="app-link" href="http://localhost:5173/" target="_blank" rel="noopener">
+                Ouvrir l’espace Réservations
+                <svg><use href="#i-arrow" /></svg>
+              </a>
+            </article>
+            <article id="data-fidelite" class="service-data-card">
+              <div class="service-data-heading">
+                <div>
+                  <span class="section-kicker">FIDÉLITÉ</span>
+                  <h3>Mon compte et mes récompenses</h3>
+                </div>
+                <span id="fidelite-data-status" class="integration-status pending">
+                  <i></i>
+                  Chargement…
+                </span>
+              </div>
+              <div id="fidelite-account" class="loyalty-summary"></div>
+              <button id="create-loyalty-account" class="button loyalty-create" type="button" hidden>
+                Créer mon compte fidélité
+              </button>
+              <div class="loyalty-columns">
+                <div>
+                  <h4>Mes points</h4>
+                  <div id="fidelite-history" class="service-record-list"></div>
+                </div>
+                <div>
+                  <h4>Récompenses disponibles</h4>
+                  <div id="fidelite-rewards" class="service-record-list"></div>
+                </div>
+              </div>
+              <a class="app-link" href="http://localhost:5175/" target="_blank" rel="noopener">
+                Compte, récompenses et administration
+                <svg><use href="#i-arrow" /></svg>
+              </a>
+            </article>
+            <article id="data-avis" class="service-data-card">
+              <div class="service-data-heading">
+                <div>
+                  <span class="section-kicker">AVIS</span>
+                  <h3>Avis et scores de confiance</h3>
+                </div>
+                <span id="avis-data-status" class="integration-status pending">
+                  <i></i>
+                  Chargement…
+                </span>
+              </div>
+              <div id="avis-scores" class="score-list"></div>
+              <div id="avis-data" class="service-record-list"></div>
+            </article>
+            <article id="data-incidents" class="service-data-card">
+              <div class="service-data-heading">
+                <div>
+                  <span class="section-kicker">INCIDENTS</span>
+                  <h3>Signalements de trajet</h3>
+                </div>
+                <span id="incidents-data-status" class="integration-status pending">
+                  <i></i>
+                  Chargement…
+                </span>
+              </div>
+              <div id="incidents-data" class="service-record-list"></div>
+            </article>
+          </div>
+          <article id="notifications" class="notification-panel" aria-labelledby="notifications-title">
+            <div class="notification-heading">
+              <div>
+                <span class="section-kicker">SERVICE NOTIFICATION</span>
+                <h3 id="notifications-title">Vos alertes de paiement</h3>
+                <p>Les confirmations, annulations et rappels associés à votre compte.</p>
+              </div>
+              <span id="notification-health" class="integration-status pending">
+                <i></i>
+                Vérification…
+              </span>
+            </div>
+            <div class="notification-actions">
+              <button id="notification-refresh" class="button notification-refresh" type="button">
+                <svg><use href="#i-refresh" /></svg>
+                Actualiser les alertes
+              </button>
+            </div>
+            <div id="notification-list" class="notification-list" aria-live="polite">
+              <div class="notification-empty">Choisissez un voyageur pour afficher ses alertes.</div>
+            </div>
+          </article>
+        </section>
+        <section class="lower-grid">
+          <article id="historique" class="history-panel">
+            <div class="section-heading history-heading">
+              <div>
+                <span class="section-kicker">VOS MOUVEMENTS</span>
+                <h2>Historique des transactions</h2>
+              </div>
+              <a href="#historique" id="view-all" class="view-all">
+                Tout afficher
+                <svg><use href="#i-arrow" /></svg>
+              </a>
+            </div>
+            <div class="filter-row" role="group" aria-label="Filtrer les transactions">
+              <button type="button" class="filter-chip selected" data-filter="all">
+                Tout
+                <span id="all-count">0</span>
+              </button>
+              <button type="button" class="filter-chip" data-filter="PAYMENT">Paiements</button>
+              <button type="button" class="filter-chip" data-filter="CREDIT">Crédits</button>
+              <button type="button" class="filter-chip" data-filter="REFUND">Remboursements</button>
+            </div>
+            <div class="transaction-head">
+              <span>OPÉRATION</span>
+              <span>DATE</span>
+              <span>MONTANT</span>
+              <span>STATUT</span>
+            </div>
+            <div id="transaction-list" class="transaction-list" aria-live="polite">
+              <div class="empty-state"><strong>Chargement de votre activité…</strong></div>
+            </div>
+            <div id="history-footer" class="history-footer" hidden></div>
+          </article>
+          <aside class="info-card">
+            <span class="info-icon">
+              <svg><use href="#i-shield" /></svg>
+            </span>
+            <span class="section-kicker">PAIEMENT PROTÉGÉ</span>
+            <h2>Partez l’esprit tranquille.</h2>
+            <p>
+              Votre paiement de réservation reste en attente pendant le trajet. Le versement au conducteur est
+              effectué une fois le trajet terminé.
+            </p>
+            <div class="info-line">
+              <i></i>
+              Suivi de chaque opération
+            </div>
+          </aside>
+        </section>
+        <footer class="page-footer">
+          <span>© RoadMates · Portefeuille virtuel en dinars tunisiens</span>
+          <span>
+            <i></i>
+            Paiement protégé
+          </span>
+        </footer>
+      </div>
+    </main>
+
+    <dialog id="identity-dialog" class="modal-dialog">
+      <form id="identity-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-blue">
+          <svg><use href="#i-wallet" /></svg>
+        </span>
+        <span class="section-kicker">ESPACE VOYAGEUR</span>
+        <h2>Changer de compte</h2>
+        <label for="user-id">Compte RoadMates</label>
+        <select id="user-id" name="userId" required></select>
+        <button class="button button-primary modal-submit" type="submit">
+          Afficher mon portefeuille
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <dialog id="reserve-dialog" class="modal-dialog">
+      <form id="reserve-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="section-kicker">RÉSERVATION</span>
+        <h2 id="reserve-route">Réserver une place</h2>
+        <p id="reserve-info"></p>
+        <label for="seats">Nombre de places</label>
+        <select id="seats" required></select>
+        <p class="demo-note">
+          La réservation garde vos places pendant 15 minutes. Vous pourrez ensuite choisir un arrêt et
+          confirmer le paiement.
+        </p>
+        <button class="button button-primary modal-submit" type="submit">Réserver et choisir le tarif</button>
+      </form>
+    </dialog>
+    <dialog id="deposit-dialog" class="modal-dialog">
+      <form id="deposit-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-mint">
+          <svg><use href="#i-plus" /></svg>
+        </span>
+        <span class="section-kicker">MON PORTEFEUILLE</span>
+        <h2>Ajouter du crédit</h2>
+        <p>Indiquez le montant à ajouter au portefeuille virtuel.</p>
+        <label for="deposit-amount">
+          Montant
+          <span>en TND</span>
+        </label>
+        <div class="amount-input">
+          <input
+            id="deposit-amount"
+            type="number"
+            min="0.01"
+            max="10000"
+            step="0.01"
+            placeholder="0,00"
+            required
+          />
+          <span>TND</span>
+        </div>
+        <label for="deposit-description">
+          Libellé
+          <span>facultatif</span>
+        </label>
+        <input id="deposit-description" maxlength="500" placeholder="Ex. Crédit pour mon prochain trajet" />
+        <p class="demo-note">
+          <svg><use href="#i-shield" /></svg>
+          Cette opération crédite le portefeuille virtuel de l’application.
+        </p>
+        <button class="button button-primary modal-submit" type="submit">
+          Ajouter au portefeuille
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <dialog id="escrow-dialog" class="modal-dialog">
+      <form id="escrow-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-mint">
+          <svg><use href="#i-ticket" /></svg>
+        </span>
+        <span class="section-kicker">PAIEMENT DU TRAJET</span>
+        <h2>Confirmer ma réservation</h2>
+        <p>Le tarif est récupéré auprès de Trajets. Le paiement reste protégé jusqu’à la fin du trajet.</p>
+        <label for="booking-id">Réservation en attente</label>
+        <select id="booking-id" required></select>
+        <label for="stop-city">Destination et tarif par place</label>
+        <select id="stop-city"></select>
+        <p class="demo-note">
+          <svg><use href="#i-shield" /></svg>
+          Le tarif et la remise fidélité sont vérifiés par les services RoadMates.
+        </p>
+        <button class="button button-primary modal-submit" type="submit">
+          Confirmer le paiement
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <dialog id="cancel-dialog" class="modal-dialog">
+      <form id="cancel-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-amber">
+          <svg><use href="#i-refresh" /></svg>
+        </span>
+        <span class="section-kicker">ANNULATION</span>
+        <h2>Demander un remboursement</h2>
+        <p>Cette action annule la réservation. Le remboursement dépend du délai avant le départ.</p>
+        <label for="cancel-booking-id">Paiement protégé</label>
+        <select id="cancel-booking-id" required></select>
+        <label for="cancel-reason">
+          Motif
+          <span>facultatif</span>
+        </label>
+        <input id="cancel-reason" maxlength="300" placeholder="Indiquer brièvement le motif" />
+        <button class="button button-primary modal-submit" type="submit">
+          Annuler et rembourser
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <dialog id="reward-dialog" class="modal-dialog">
+      <form id="reward-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-lilac">
+          <svg><use href="#i-gift" /></svg>
+        </span>
+        <span class="section-kicker">FIDÉLITÉ</span>
+        <h2>Échanger une récompense</h2>
+        <p>Le service Fidélité vérifie vos points et crédite le montant correspondant en TND.</p>
+        <label for="reward-id">Récompense</label>
+        <select id="reward-id" required></select>
+        <p class="demo-note">
+          <svg><use href="#i-shield" /></svg>
+          Votre solde de points est vérifié avant l’échange.
+        </p>
+        <button class="button button-primary modal-submit" type="submit">
+          Convertir mes points
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+
+    <dialog id="settlement-dialog" class="modal-dialog">
+      <form id="settlement-form" class="modal-card">
+        <button class="modal-close" type="button" aria-label="Fermer" data-close>
+          <svg><use href="#i-close" /></svg>
+        </button>
+        <span class="modal-icon icon-amber">
+          <svg><use href="#i-shield" /></svg>
+        </span>
+        <span class="section-kicker">APRÈS LE TRAJET</span>
+        <h2>Régler un trajet terminé</h2>
+        <p>
+          Trajets vérifie que la course est terminée. Incidents et Avis participent ensuite au contrôle et au
+          calcul de la commission. Les participants sont notifiés.
+        </p>
+        <label for="settlement-ride-id">Trajet terminé</label>
+        <select id="settlement-ride-id" required></select>
+        <p class="demo-note">
+          <svg><use href="#i-shield" /></svg>
+          Il faut un trajet terminé et au moins un paiement protégé en attente.
+        </p>
+        <button class="button button-primary modal-submit" type="submit">
+          Calculer et verser au conducteur
+          <svg><use href="#i-chevron" /></svg>
+        </button>
+      </form>
+    </dialog>
+    <section id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span class="toast-icon">
+        <svg><use href="#i-check" /></svg>
+      </span>
+      <span id="toast-message"></span>
+      <button id="toast-close" type="button" aria-label="Fermer la notification">
+        <svg><use href="#i-close" /></svg>
+      </button>
+    </section>
+  </body>
+</html>
