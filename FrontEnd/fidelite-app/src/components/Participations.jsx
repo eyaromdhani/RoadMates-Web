@@ -4,33 +4,15 @@ import { OUTCOMES, RIDE_STATUS, dt, pts } from '../format.js';
 import { nameOf } from '../people.js';
 
 // Trajets auxquels l'utilisateur a participé (alimentés par BookingConfirmed) + règlement des points.
-export default function Participations({ userId, history, notify, reload, onOpenPayment, onPayBooking }) {
+export default function Participations({ userId, history, notify, reload }) {
   const [items, setItems] = useState(undefined);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      const [participantsResult, bookingsResult] = await Promise.allSettled([
-        api.participations(userId),
-        api.paymentServiceBookings(),
-      ]);
-      if (participantsResult.status === 'rejected' && bookingsResult.status === 'rejected') {
-        throw participantsResult.reason;
-      }
-      const list = participantsResult.status === 'fulfilled' && Array.isArray(participantsResult.value)
-        ? participantsResult.value : [];
-      const bookings = bookingsResult.status === 'fulfilled' && Array.isArray(bookingsResult.value)
-        ? bookingsResult.value.filter((b) => String(b.passengerId) === String(userId)) : [];
-      const merged = list.map((p) => ({ ...p }));
-      bookings.forEach((booking) => {
-        const rideId = booking.ride?.id ?? booking.rideId;
-        if (rideId === undefined || rideId === null) return;
-        const current = merged.find((p) => String(p.rideId) === String(rideId));
-        if (current) current.booking = booking;
-        else merged.push({ id: `booking-${booking.id}`, rideId, role: 'PASSENGER', booking });
-      });
-      const rides = await Promise.all(merged.map((p) => api.ride(p.rideId).catch(() => null)));
-      merged.forEach((p, i) => { p.ride = rides[i]; });
+      const list = await api.participations(userId);
+      const rides = await Promise.all(list.map((p) => api.ride(p.rideId).catch(() => null)));
+      const merged = list.map((p, i) => ({ ...p, ride: rides[i] }));
       merged.sort((a, b) => new Date(b.ride?.departureDatetime ?? 0) - new Date(a.ride?.departureDatetime ?? 0));
       setItems(merged);
       setError(null);
@@ -52,8 +34,7 @@ export default function Participations({ userId, history, notify, reload, onOpen
         <div className="empty">
           <i className="ti ti-road-off" />
           <h3>Aucun trajet enregistré</h3>
-          <p>Aucune réservation n’est enregistrée pour ce voyageur. Essayez Passager 5 pour voir les réservations de démonstration, ou créez un trajet et une réservation depuis Paiement.</p>
-          <button className="primary" onClick={onOpenPayment}><i className="ti ti-wallet" /> Ouvrir Paiement</button>
+          <p>Un trajet apparaît ici dès qu’une réservation y est confirmée (événement BookingConfirmed).</p>
           <button className="ghost" onClick={load}><i className="ti ti-refresh" /> Rafraîchir</button>
         </div>
     );
@@ -68,8 +49,7 @@ export default function Participations({ userId, history, notify, reload, onOpen
           {items.map((p, i) => (
               <ParticipationCard
                   key={p.id} p={p} index={i} userId={userId} history={history}
-                  notify={notify} onPayBooking={onPayBooking}
-                  reload={async () => { await Promise.all([load(), reload()]); }}
+                  notify={notify} reload={async () => { await Promise.all([load(), reload()]); }}
               />
           ))}
         </div>
@@ -77,7 +57,7 @@ export default function Participations({ userId, history, notify, reload, onOpen
   );
 }
 
-function ParticipationCard({ p, index, userId, history, notify, reload, onPayBooking }) {
+function ParticipationCard({ p, index, userId, history, notify, reload }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const r = p.ride;
@@ -118,15 +98,9 @@ function ParticipationCard({ p, index, userId, history, notify, reload, onPayBoo
 
         <div className="meta">
           <span><i className="ti ti-calendar" /> {r ? dt(r.departureDatetime) : 'Détails indisponibles'}</span>
-          {p.booking && <span><i className="ti ti-ticket" /> Réservation #{p.booking.id} · {p.booking.status}</span>}
         </div>
 
-        {p.booking ? (
-            <div className="ride-actions reward-foot">
-              <span className="muted">Réservation réelle · {p.booking.seats} place(s)</span>
-              <button className="primary" onClick={() => onPayBooking(p.booking.id)}><i className="ti ti-wallet" /> Ouvrir dans Paiement</button>
-            </div>
-        ) : received ? (
+        {received ? (
             <div className="info green"><i className="ti ti-circle-check" /> Points reçus pour ce trajet : <b>{pts(received.points)}</b></div>
         ) : (
             <div className="ride-actions reward-foot">
