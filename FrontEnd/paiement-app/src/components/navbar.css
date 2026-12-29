@@ -1,0 +1,86 @@
+.rm-navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 16px 24px;
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.rm-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 22px;
+}
+
+.rm-brand b,
+.rm-brand i {
+    color: #168579;
+}
+
+.rm-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rm-links a {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    text-decoration: none;
+    color: #475569;
+    padding: 10px 12px;
+    border-radius: 8px;
+}
+
+.rm-links a:hover,
+.rm-links a.active {
+    background: #e0f2ed;
+    color: #168579;
+}
+
+.rm-account {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.rm-user strong,
+.rm-user small {
+    display: block;
+}
+
+.rm-user small {
+    color: #168579;
+    font-size: 12px;
+}
+
+.rm-logout {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #dc2626;
+    background: white;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+}
+
+.rm-logout:hover {
+    background: #fef2f2;
+}
+
+@media (max-width: 768px) {
+    .rm-navbar {
+        padding: 12px;
+    }
+
+    .rm-links {
+        width: 100%;
+    }
+}

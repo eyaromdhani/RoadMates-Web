@@ -1,5 +1,6 @@
 // Tous les appels passent par le Gateway (8888) grâce au proxy Vite : /api/<service>/...
 // Même principe que les fronts Reservation et Trajets : l'utilisateur est identifié par l'en-tête X-User-Id.
+import keycloak from './keycloak.js';
 const BASE = '/api';
 
 async function request(method, path, { params, body, userId } = {}) {
@@ -11,7 +12,25 @@ async function request(method, path, { params, body, userId } = {}) {
     });
     if ([...qs].length) url += `?${qs}`;
   }
-  const headers = {};
+    if (!keycloak.authenticated) {
+        throw new Error('Utilisateur non authentifié');
+    }
+
+    try {
+        await keycloak.updateToken(30);
+    } catch {
+        await keycloak.login();
+        throw new Error('Session expirée');
+    }
+
+    if (!keycloak.token) {
+        throw new Error('Token absent');
+    }
+
+    const headers = {
+        Authorization: `Bearer ${keycloak.token}`,
+        Accept: 'application/json'
+    };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (userId !== undefined) headers['X-User-Id'] = String(userId);
 

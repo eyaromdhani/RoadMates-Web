@@ -11,6 +11,11 @@ public class InstanceController {
 
     @GetMapping("/instance")
     public String instance() {
-        return "Trajets - instance port " + env.getProperty("local.server.port");
+
+        String hostname = env.getProperty("HOSTNAME", "local");
+        String port = env.getProperty("local.server.port");
+
+        return "Trajets - Instance: " + hostname
+                + " - Port: " + port;
     }
 }

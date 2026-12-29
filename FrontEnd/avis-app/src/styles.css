@@ -1,24 +1,40 @@
 :root {
-  --ink: #0a2558;
-  --ink-2: #425475;
-  --ink-3: #6c7d9c;
-  --bg: #d7e1ef;
-  --card: #ffffff;
-  --line: #b6c6df;
-  --brand: #0d6efd;
-  --brand-2: #0a2558;
-  --brand-dark: #0856ca;
-  --brand-soft: #e8f1ff;
-  --amber: #9a5b00; --amber-bg: #fff3dd;
-  --green: #146c43; --green-bg: #e3f6ec;
-  --red: #b42318; --red-bg: #fde8e6;
-  --violet: #5b3fc4; --violet-bg: #eeeafd;
-  --blue: #0a2558; --blue-bg: #e8f1ff;
-  --gray: #4b5563; --gray-bg: #eef0f4;
-  --radius: 14px;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  color: var(--ink);
-  background: var(--bg);
+    --ink: #16213a;
+    --ink-2: #5b6478;
+    --ink-3: #8b93a5;
+
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --line: #e4e8f1;
+
+    --brand: #1f7a6d;
+    --brand-2: #2bb59f;
+    --brand-dark: #176357;
+    --brand-soft: #e3f5f1;
+
+    --amber: #b26b00;
+    --amber-bg: #fff3dd;
+
+    --green: #18794e;
+    --green-bg: #e3f6ec;
+
+    --red: #c0352b;
+    --red-bg: #fde8e6;
+
+    --violet: #5b3fc4;
+    --violet-bg: #eeeafd;
+
+    --blue: #1d5fb8;
+    --blue-bg: #e5effc;
+
+    --gray: #5f6675;
+    --gray-bg: #eef0f4;
+
+    --radius: 14px;
+
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
 }
 
 * { box-sizing: border-box; }
@@ -417,4 +433,43 @@ tr.flagged-row { background: #fff6f5; }
   .hero { padding: 24px 16px 28px; }
   .content { padding: 0 14px; }
   .right { width: 100%; justify-content: space-between; }
+}
+
+
+/* ==================== THEME COMMUN ROADMATES ==================== */
+
+.hero,
+.hero.admin-hero {
+    background: linear-gradient(
+            120deg,
+            var(--brand) 0%,
+            var(--brand-2) 100%
+    );
+    color: #ffffff;
+}
+
+.tabs button.on,
+.tabs button.admin-tab.on {
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 600;
+}
+
+.primary {
+    background: var(--brand);
+    color: #ffffff;
+}
+
+.primary:hover:not(:disabled) {
+    background: var(--brand-dark);
+}
+
+.card {
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 22px rgba(22, 33, 58, 0.08);
+}
+
+.topbar {
+    background: #ffffff;
+    border-bottom: 1px solid var(--line);
 }

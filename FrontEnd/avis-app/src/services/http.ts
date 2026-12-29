@@ -1,3 +1,4 @@
+import keycloak from '../keycloak';
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/avis').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -34,7 +35,25 @@ export async function request<T>(
     });
   }
 
-  const headers: Record<string, string> = {};
+    if (!keycloak.authenticated) {
+        throw new ApiError(401, 'Utilisateur non authentifié');
+    }
+
+    try {
+        await keycloak.updateToken(30);
+    } catch {
+        await keycloak.login();
+        throw new ApiError(401, 'Session expirée');
+    }
+
+    if (!keycloak.token) {
+        throw new ApiError(401, 'Token absent');
+    }
+
+    const headers: Record<string, string> = {
+        Authorization: `Bearer ${keycloak.token}`,
+        Accept: 'application/json',
+    };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
