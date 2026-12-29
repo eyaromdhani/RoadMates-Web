@@ -40,6 +40,20 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health")
                         .permitAll()
 
+                                // ==================== DOCUMENTATION SWAGGER ====================
+
+                                .pathMatchers(
+                                        "/swagger-ui.html",
+                                        "/swagger-ui/**",
+                                        "/webjars/**",
+                                        "/v3/api-docs/**",
+                                        "/*/v3/api-docs/**")
+                                .permitAll()
+
+                                // Recherche de trajets (consultation publique)
+                                .pathMatchers(HttpMethod.GET, "/reservation/search/rides/**")
+                                .permitAll()
+
                         // ==================== TRAJETS ====================
 
                         // Démonstration du load balancing
