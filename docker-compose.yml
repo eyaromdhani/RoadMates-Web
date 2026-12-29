@@ -120,6 +120,8 @@ services:
         condition: service_healthy
       peer2:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8888/actuator/health"]
       interval: 15s
@@ -284,6 +286,7 @@ services:
     build:
       context: ./Eureka_RoadMates/Fidelite
     container_name: roadmates-fidelite
+    hostname: fidelite
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fidelitedb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -295,6 +298,7 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
       LOGGING_FILE_NAME: /app/logs/fidelite.log
+      EUREKA_INSTANCE_INSTANCE_ID: fidelite-1:8085
 
     ports:
       - "8085:8085"
@@ -315,6 +319,44 @@ services:
       - roadmates-net
     volumes:
       - roadmates-fidelite-logs:/app/logs
+
+  fidelite-2:
+    image: oumaimazaghouani/roadmates-fidelite:1.0
+    build:
+      context: ./Eureka_RoadMates/Fidelite
+    container_name: roadmates-fidelite-2
+    hostname: fidelite-2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fidelitedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
+      EUREKA_INSTANCE_INSTANCE_ID: fidelite-2:8085
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/fidelite-2.log
+    expose:
+      - "8085"
+    volumes:
+      - roadmates-fidelite-2-logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      peer1:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8085/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+    networks:
+      - roadmates-net
 
   incidents:
     image: oumaimazaghouani/roadmates-incidents:1.0
@@ -413,7 +455,8 @@ services:
   frontend-reservation:
     image: oumaimazaghouani/roadmates-frontend-reservation:1.0
     build:
-      context: ./FrontEnd/reservation-app
+      context: ./FrontEnd
+      dockerfile: reservation-app/Dockerfile
     container_name: roadmates-frontend-reservation
     ports:
       - "3002:80"
@@ -489,6 +532,26 @@ services:
       retries: 5
     networks:
       - roadmates-net
+
+  frontend-paiement:
+      build:
+        context: ./FrontEnd/paiement-app
+      container_name: roadmates-frontend-paiement
+      ports:
+        - "3006:80"
+      volumes:
+        - roadmates-frontend-paiement-logs:/var/log/nginx
+      depends_on:
+        gateway:
+          condition: service_healthy
+      healthcheck:
+        test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/" ]
+        interval: 15s
+        timeout: 5s
+        retries: 5
+        start_period: 10s
+      networks:
+        - roadmates-net
 
   keycloak-db:
     image: postgres:16
@@ -573,6 +636,8 @@ volumes:
   roadmates-frontend-avis-logs:
   roadmates-frontend-fidelite-logs:
   roadmates-frontend-incidents-logs:
+  roadmates-fidelite-2-logs:
+  roadmates-frontend-paiement-logs:
 
 
   roadmates-keycloak-db-data:
