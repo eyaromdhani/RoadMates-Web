@@ -577,7 +577,7 @@ services:
     image: quay.io/keycloak/keycloak:26.8.4
     container_name: roadmates-keycloak
 
-    command: start-dev
+    command: start-dev --import-realm
 
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
@@ -597,6 +597,7 @@ services:
 
     volumes:
       - roadmates-keycloak-data:/opt/keycloak/data
+      - ./keycloak/import:/opt/keycloak/data/import:ro
 
     depends_on:
       keycloak-db:
