@@ -59,12 +59,13 @@ services:
   peer1:
     build:
       context: ./Eureka_RoadMates/Eureka_RoadMates
-    image: roadmates/eureka:latest
+    image: oumaimazaghouani/roadmates-eureka:1.0
     container_name: roadmates-eureka-peer1
     hostname: peer1
     environment:
       SPRING_PROFILES_ACTIVE: peer1
       JAVA_OPTS: "-Xms128m -Xmx256m"
+      LOGGING_FILE_NAME: /app/logs/eureka.log
     ports:
       - "8761:8761"
     healthcheck:
@@ -75,16 +76,19 @@ services:
       start_period: 25s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-peer1-logs:/app/logs
 
   peer2:
     build:
       context: ./Eureka_RoadMates/Eureka_RoadMates
-    image: roadmates/eureka:latest
+    image: oumaimazaghouani/roadmates-eureka:1.0
     container_name: roadmates-eureka-peer2
     hostname: peer2
     environment:
       SPRING_PROFILES_ACTIVE: peer2
       JAVA_OPTS: "-Xms128m -Xmx256m"
+      LOGGING_FILE_NAME: /app/logs/eureka.log
     ports:
       - "8762:8762"
     healthcheck:
@@ -95,15 +99,20 @@ services:
       start_period: 25s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-peer2-logs:/app/logs
 
   # ==================== API GATEWAY ====================
   gateway:
+    image: oumaimazaghouani/roadmates-gateway:1.1
     build:
       context: ./Eureka_RoadMates/Gateway
     container_name: roadmates-gateway
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/gateway.log
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/roadmates/protocol/openid-connect/certs
     ports:
       - "8888:8888"
     depends_on:
@@ -119,12 +128,16 @@ services:
       start_period: 30s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-gateway-logs:/app/logs
 
   # ==================== MICROSERVICES ====================
   trajets:
+    scale: 3
+    image: oumaimazaghouani/roadmates-trajets:1.1
     build:
       context: ./Eureka_RoadMates/Trajets
-    container_name: roadmates-trajets
+
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/trajetsdb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -135,8 +148,13 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
-    ports:
-      - "8081:8081"
+      LOGGING_FILE_NAME: "/app/logs/$${HOSTNAME}.log"
+
+    expose:
+        - "8081"
+
+    volumes:
+      - roadmates-trajets-logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -153,7 +171,9 @@ services:
     networks:
       - roadmates-net
 
+
   reservation:
+    image: oumaimazaghouani/roadmates-reservation:1.0
     build:
       context: ./Eureka_RoadMates/Reservation
     container_name: roadmates-reservation
@@ -167,6 +187,7 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/reservation.log
     ports:
       - "8082:8082"
     depends_on:
@@ -184,8 +205,11 @@ services:
       start_period: 35s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-reservation-logs:/app/logs
 
   paiement:
+    image: oumaimazaghouani/roadmates-paiement:1.0
     build:
       context: ./Eureka_RoadMates/Paiement
     container_name: roadmates-paiement
@@ -200,6 +224,7 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/paiement.log
     ports:
       - "8083:8083"
     depends_on:
@@ -217,8 +242,11 @@ services:
       start_period: 35s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-paiement-logs:/app/logs
 
   avis:
+    image: oumaimazaghouani/roadmates-avis:1.0
     build:
       context: ./Eureka_RoadMates/Avis
     container_name: roadmates-avis
@@ -230,6 +258,7 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/avis.log
     ports:
       - "8084:8084"
     depends_on:
@@ -247,8 +276,11 @@ services:
       start_period: 35s
     networks:
       - roadmates-net
+    volumes:
+        - roadmates-avis-logs:/app/logs
 
   fidelite:
+    image: oumaimazaghouani/roadmates-fidelite:1.0
     build:
       context: ./Eureka_RoadMates/Fidelite
     container_name: roadmates-fidelite
@@ -262,6 +294,8 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/fidelite.log
+
     ports:
       - "8085:8085"
     depends_on:
@@ -279,8 +313,11 @@ services:
       start_period: 35s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-fidelite-logs:/app/logs
 
   incidents:
+    image: oumaimazaghouani/roadmates-incidents:1.0
     build:
       context: ./Eureka_RoadMates/Incidents
     container_name: roadmates-incidents
@@ -292,6 +329,7 @@ services:
       SPRING_RABBITMQ_PASSWORD: guest
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://peer1:8761/eureka/,http://peer2:8762/eureka/
       JAVA_OPTS: "-Xms128m -Xmx384m"
+      LOGGING_FILE_NAME: /app/logs/incidents.log
     ports:
       - "8086:8086"
     depends_on:
@@ -309,8 +347,11 @@ services:
       start_period: 35s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-incidents-logs:/app/logs
 
   notification:
+    image: oumaimazaghouani/roadmates-notification:1.0
     build:
       context: ./Eureka_RoadMates/Notification
     container_name: roadmates-notification
@@ -340,11 +381,202 @@ services:
       start_period: 15s
     networks:
       - roadmates-net
+    volumes:
+      - roadmates-notification-logs:/app/logs
+    command: ["sh", "-c", "exec npm start >> /app/logs/notification.log 2>&1"]
+
+  frontend-trajets:
+    build:
+      context: ./FrontEnd/trajets-app
+    image: oumaimazaghouani/roadmates-frontend-trajets:1.0
+    container_name: roadmates-frontend-trajets
+
+    ports:
+      - "3001:80"
+
+    volumes:
+      - roadmates-frontend-trajets-logs:/var/log/nginx
+
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+    networks:
+      - roadmates-net
+
+  frontend-reservation:
+    image: oumaimazaghouani/roadmates-frontend-reservation:1.0
+    build:
+      context: ./FrontEnd/reservation-app
+    container_name: roadmates-frontend-reservation
+    ports:
+      - "3002:80"
+    volumes:
+      - roadmates-frontend-reservation-logs:/var/log/nginx
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roadmates-net
+
+  frontend-avis:
+    image: oumaimazaghouani/roadmates-frontend-avis:1.0
+    build:
+      context: ./FrontEnd/avis-app
+    container_name: roadmates-frontend-avis
+    ports:
+      - "3003:80"
+    volumes:
+      - roadmates-frontend-avis-logs:/var/log/nginx
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roadmates-net
+
+  frontend-fidelite:
+    image: oumaimazaghouani/roadmates-frontend-fidelite:1.0
+    build:
+      context: ./FrontEnd/fidelite-app
+    container_name: roadmates-frontend-fidelite
+    ports:
+      - "3004:80"
+    volumes:
+      - roadmates-frontend-fidelite-logs:/var/log/nginx
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roadmates-net
+
+  frontend-incidents:
+    image: oumaimazaghouani/roadmates-frontend-incidents:1.0
+    build:
+      context: ./FrontEnd/incidents-app
+    container_name: roadmates-frontend-incidents
+    ports:
+      - "3005:80"
+    volumes:
+      - roadmates-frontend-incidents-logs:/var/log/nginx
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roadmates-net
+
+  keycloak-db:
+    image: postgres:16
+    container_name: roadmates-keycloak-db
+
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+
+    volumes:
+      - roadmates-keycloak-db-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U keycloak -d keycloak" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - roadmates-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: roadmates-keycloak
+
+    command: start-dev
+
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+
+      KC_HOSTNAME: http://localhost:8090
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+
+    ports:
+      - "127.0.0.1:8090:8080"
+
+    volumes:
+      - roadmates-keycloak-data:/opt/keycloak/data
+
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/127.0.0.1/9000" ]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+    networks:
+      - roadmates-net
+
+
 
 volumes:
   roadmates-postgres-data:
   roadmates-mongo-data:
   roadmates-rabbitmq-data:
+
+  roadmates-trajets-logs:
+  roadmates-reservation-logs:
+  roadmates-paiement-logs:
+  roadmates-avis-logs:
+  roadmates-fidelite-logs:
+  roadmates-incidents-logs:
+  roadmates-notification-logs:
+
+  roadmates-gateway-logs:
+  roadmates-peer1-logs:
+  roadmates-peer2-logs:
+
+  roadmates-frontend-trajets-logs:
+  roadmates-frontend-reservation-logs:
+  roadmates-frontend-avis-logs:
+  roadmates-frontend-fidelite-logs:
+  roadmates-frontend-incidents-logs:
+
+
+  roadmates-keycloak-db-data:
+  roadmates-keycloak-data:
 
 networks:
   roadmates-net:

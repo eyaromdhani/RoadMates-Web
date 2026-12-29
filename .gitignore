@@ -8,3 +8,5 @@ docker-backup/
 *.archive
 *_backup.sql
 rabbitmq_defs.json
+
+/.env
